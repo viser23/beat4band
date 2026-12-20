@@ -1,0 +1,262 @@
+import { useEffect, useRef, useState } from 'preact/hooks';
+import type { Draft } from '../../data/repository';
+import { cleanSong, emptySong, moveItem, newSection, SECTION_NAME_SUGGESTIONS, validateSong, type SongErrors } from '../../domain/song';
+import { TapTempo } from '../../domain/tap-tempo';
+import { TIME_SIGNATURES, TOLERANCE_OPTIONS, type Song, type TimeSignature } from '../../domain/types';
+import { parseDecimal } from '../../domain/values';
+import { Field } from '../components/Field';
+import { fmtBpm } from '../format';
+import { navigate } from '../router';
+import { data, settings } from '../services/data';
+import { showToast, showUndo } from '../services/toast';
+
+interface SectionForm {
+  id: string;
+  name: string;
+  bpm: string;
+}
+
+interface SongForm {
+  title: string;
+  artist: string;
+  bpm: string;
+  timeSignature: TimeSignature;
+  key: string;
+  tolerance: string;
+  notes: string;
+  sections: SectionForm[];
+}
+
+function toForm(s: Draft<Song>): SongForm {
+  return {
+    title: s.title,
+    artist: s.artist,
+    bpm: fmtBpm(s.bpm),
+    timeSignature: s.timeSignature,
+    key: s.key,
+    tolerance: s.toleranceBpm === null ? '' : String(s.toleranceBpm),
+    notes: s.notes,
+    sections: s.sections.map((x) => ({ id: x.id, name: x.name, bpm: fmtBpm(x.bpm) })),
+  };
+}
+
+function fromForm(f: SongForm, base: Draft<Song>): Draft<Song> {
+  return {
+    ...base,
+    title: f.title,
+    artist: f.artist,
+    bpm: parseDecimal(f.bpm),
+    timeSignature: f.timeSignature,
+    key: f.key,
+    toleranceBpm: f.tolerance === '' ? null : Number(f.tolerance),
+    notes: f.notes,
+    sections: f.sections.map((x) => ({ id: x.id, name: x.name, bpm: parseDecimal(x.bpm) })),
+  };
+}
+
+function TapButton({ onBpm }: { onBpm: (bpm: number) => void }) {
+  const tap = useRef(new TapTempo());
+  const [label, setLabel] = useState('Tap tempo');
+  return (
+    <button
+      type="button"
+      onPointerDown={(e) => {
+        e.preventDefault();
+        const bpm = tap.current.tap(performance.now());
+        if (bpm !== null) {
+          onBpm(bpm);
+          setLabel(`Tap: ${fmtBpm(bpm)}`);
+        } else setLabel(`Tap… (${tap.current.count})`);
+      }}
+    >
+      {label}
+    </button>
+  );
+}
+
+export function SongEditor({ id }: { id: string }) {
+  const isNew = id === 'new';
+  const [base, setBase] = useState<Draft<Song> | null>(isNew ? emptySong() : null);
+  const [form, setForm] = useState<SongForm | null>(isNew ? toForm(emptySong()) : null);
+  const [errors, setErrors] = useState<SongErrors>({});
+  const [missing, setMissing] = useState(false);
+
+  useEffect(() => {
+    if (isNew) return;
+    void data()
+      .songs.get(id)
+      .then((s) => {
+        if (!s || s.deletedAt !== null) return setMissing(true);
+        setBase(s);
+        setForm(toForm(s));
+      });
+  }, [id]);
+
+  if (missing) {
+    return (
+      <div class="view">
+        <p class="empty">Brano non trovato.</p>
+        <a class="btn" href="#/songs">
+          Torna al repertorio
+        </a>
+      </div>
+    );
+  }
+  if (!form || !base) return <div class="view" />;
+
+  const set = (patch: Partial<SongForm>) => setForm({ ...form, ...patch });
+  const setSection = (i: number, patch: Partial<SectionForm>) => set({ sections: form.sections.map((s, j) => (j === i ? { ...s, ...patch } : s)) });
+
+  const save = async () => {
+    const draft = fromForm(form, base);
+    const errs = validateSong(draft);
+    setErrors(errs);
+    if (Object.keys(errs).length) return;
+    await data().songs.save(cleanSong(draft));
+    showToast(isNew ? 'Brano aggiunto' : 'Brano salvato');
+    navigate('/songs');
+  };
+
+  const remove = async () => {
+    if (!base.id) return;
+    const songId = base.id;
+    await data().songs.remove(songId);
+    navigate('/songs');
+    showUndo(`«${base.title}» eliminato`, () => void data().songs.restore(songId));
+  };
+
+  const addSection = () => {
+    const used = new Set(form.sections.map((s) => s.name));
+    const name = SECTION_NAME_SUGGESTIONS.find((n) => !used.has(n)) ?? 'Sezione';
+    const s = newSection(name, Number.isFinite(parseDecimal(form.bpm)) ? parseDecimal(form.bpm) : 120);
+    set({ sections: [...form.sections, { id: s.id, name: s.name, bpm: fmtBpm(s.bpm) }] });
+  };
+
+  return (
+    <div class="view">
+      <header class="page-header">
+        <a class="btn btn-ghost icon-btn" href="#/songs" aria-label="Indietro">
+          ←
+        </a>
+        <h1>{isNew ? 'Nuovo brano' : form.title || 'Brano'}</h1>
+      </header>
+
+      <form
+        class="card"
+        style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}
+        onSubmit={(e) => {
+          e.preventDefault();
+          void save();
+        }}
+        noValidate
+      >
+        <Field label="Titolo *" error={errors.title}>
+          <input value={form.title} maxLength={120} onInput={(e) => set({ title: e.currentTarget.value })} />
+        </Field>
+        <Field label="Artista">
+          <input value={form.artist} onInput={(e) => set({ artist: e.currentTarget.value })} />
+        </Field>
+        <div class="grid-2" style={{ alignItems: 'end' }}>
+          <Field label="BPM *" error={errors.bpm}>
+            <input inputMode="decimal" value={form.bpm} onInput={(e) => set({ bpm: e.currentTarget.value })} />
+          </Field>
+          <TapButton onBpm={(bpm) => set({ bpm: fmtBpm(bpm) })} />
+        </div>
+        <div class="grid-2">
+          <Field label="Metro" error={errors.timeSignature}>
+            <select value={form.timeSignature} onChange={(e) => set({ timeSignature: e.currentTarget.value as TimeSignature })}>
+              {TIME_SIGNATURES.map((t) => (
+                <option key={t}>{t}</option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Tonalità">
+            <input value={form.key} placeholder="es. La minore" onInput={(e) => set({ key: e.currentTarget.value })} />
+          </Field>
+        </div>
+        <Field label="Tolleranza" error={errors.toleranceBpm}>
+          <select value={form.tolerance} onChange={(e) => set({ tolerance: e.currentTarget.value })}>
+            <option value="">Predefinita (±{settings.value.toleranceBpm} BPM)</option>
+            {TOLERANCE_OPTIONS.map((t) => (
+              <option key={t} value={t}>
+                ±{t} BPM
+              </option>
+            ))}
+          </select>
+        </Field>
+
+        <div class="field">
+          <span>Sezioni a tempo diverso</span>
+          {form.sections.length === 0 && <span class="muted small">Nessuna: il brano ha un solo tempo.</span>}
+          <datalist id="section-names">
+            {SECTION_NAME_SUGGESTIONS.map((n) => (
+              <option key={n} value={n} />
+            ))}
+          </datalist>
+          <ol class="list">
+            {form.sections.map((s, i) => (
+              <li key={s.id} class="item" style={{ flexWrap: 'wrap', gap: '0.4rem' }}>
+                <input
+                  aria-label={`Nome sezione ${i + 1}`}
+                  list="section-names"
+                  value={s.name}
+                  style={{ flex: '2 1 8rem' }}
+                  onInput={(e) => setSection(i, { name: e.currentTarget.value })}
+                />
+                <input
+                  aria-label={`BPM sezione ${i + 1}`}
+                  inputMode="decimal"
+                  value={s.bpm}
+                  style={{ flex: '1 1 4.5rem' }}
+                  onInput={(e) => setSection(i, { bpm: e.currentTarget.value })}
+                />
+                <button type="button" class="icon-btn" aria-label="Sposta su" disabled={i === 0} onClick={() => set({ sections: moveItem(form.sections, i, -1) })}>
+                  ↑
+                </button>
+                <button
+                  type="button"
+                  class="icon-btn"
+                  aria-label="Sposta giù"
+                  disabled={i === form.sections.length - 1}
+                  onClick={() => set({ sections: moveItem(form.sections, i, 1) })}
+                >
+                  ↓
+                </button>
+                <button type="button" class="icon-btn" aria-label="Elimina sezione" onClick={() => set({ sections: form.sections.filter((_, j) => j !== i) })}>
+                  ✕
+                </button>
+                {(errors[`sections.${i}.name`] || errors[`sections.${i}.bpm`]) && (
+                  <span class="field-error" style={{ flexBasis: '100%' }}>
+                    {errors[`sections.${i}.name`] ?? errors[`sections.${i}.bpm`]}
+                  </span>
+                )}
+              </li>
+            ))}
+          </ol>
+          <button type="button" onClick={addSection}>
+            + Aggiungi sezione
+          </button>
+        </div>
+
+        <Field label="Note">
+          <textarea value={form.notes} onInput={(e) => set({ notes: e.currentTarget.value })} />
+        </Field>
+
+        {Object.keys(errors).length > 0 && (
+          <p class="field-error" role="alert">
+            Correggi i campi evidenziati.
+          </p>
+        )}
+        <button type="submit" class="btn-primary btn-big">
+          Salva
+        </button>
+      </form>
+
+      {!isNew && (
+        <button type="button" class="btn-ghost" style={{ color: 'var(--red)' }} onClick={() => void remove()}>
+          Elimina brano
+        </button>
+      )}
+    </div>
+  );
+}

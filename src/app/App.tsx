@@ -4,16 +4,20 @@ import { route } from './router';
 import { audio } from './services/audio';
 import { LiveView } from './views/LiveView';
 import { Placeholder } from './views/Placeholder';
+import { SetlistEditor } from './views/SetlistEditor';
+import { SetlistsView } from './views/SetlistsView';
 import { SettingsView } from './views/SettingsView';
+import { SongEditor } from './views/SongEditor';
+import { SongsView } from './views/SongsView';
 
 function renderRoute(segments: string[]): JSX.Element {
   switch (segments[0]) {
     case 'live':
       return <LiveView />;
     case 'songs':
-      return <Placeholder title="Repertorio" />;
+      return segments[1] ? <SongEditor key={segments[1]} id={segments[1]} /> : <SongsView />;
     case 'setlists':
-      return <Placeholder title="Scalette" />;
+      return segments[1] ? <SetlistEditor key={segments[1]} id={segments[1]} /> : <SetlistsView />;
     case 'history':
     case 'stats':
       return <Placeholder title="Storico" />;
