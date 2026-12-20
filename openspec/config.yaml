@@ -1,0 +1,35 @@
+schema: spec-driven
+
+context: |
+  Progetto: beat4band, app per band che misura il tempo (BPM) suonato dal vivo
+  durante prove e concerti e lo confronta con il BPM previsto per il brano.
+
+  Visione a lungo termine (fuori dal primo prototipo, da trattare come change
+  successive): repertorio brani con BPM target e variazioni interne,
+  riconoscimento del brano successivo, storico delle esecuzioni, statistiche,
+  esportazione CSV/JSON, sincronizzazione tra dispositivi, server centrale,
+  APK Android (wrapper tipo Capacitor).
+
+  Piattaforma: PWA in Vite + TypeScript, target principale Chrome su Android.
+  Il microfono richiede un contesto sicuro (HTTPS o localhost).
+  L'audio viene elaborato solo localmente sul dispositivo, nessun invio in rete.
+
+  Architettura: il motore audio (DSP, stima tempo, confidenza, statistiche) è
+  TypeScript puro, senza dipendenze dal DOM o dalla Web Audio API, così da
+  essere testabile in Node con segnali sintetici. L'acquisizione (getUserMedia,
+  AudioWorklet) e l'interfaccia sono strati separati.
+
+  Lingua: documenti OpenSpec e interfaccia in italiano; codice, identificatori
+  e commenti nel codice in inglese. Nei requisiti si usano le parole chiave
+  normative SHALL / MUST (stile RFC 2119).
+
+  Qualità: typecheck (tsc), test (Vitest) e build devono passare in CI
+  (GitHub Actions) prima di ogni rilascio.
+
+rules:
+  proposal:
+    - Indicare esplicitamente cosa resta fuori dal perimetro della change.
+  specs:
+    - Ogni requisito deve avere almeno uno scenario verificabile con soglie numeriche quando applicabile.
+  design:
+    - Dichiarare i limiti noti e le ipotesi da verificare con prove reali.
