@@ -1,6 +1,7 @@
 import { TOLERANCE_OPTIONS } from '../../domain/types';
 import { data, settings, storagePersisted, storageVolatile, updateSettings } from '../services/data';
 import { supportError } from '../services/audio';
+import { DataSection } from '../components/DataSection';
 
 export function SettingsView() {
   const s = settings.value;
@@ -37,6 +38,8 @@ export function SettingsView() {
           <span>Passa automaticamente al brano successivo della scaletta</span>
         </label>
       </section>
+
+      <DataSection />
 
       <section class="card">
         <h2>Dispositivo</h2>

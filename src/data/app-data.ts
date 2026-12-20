@@ -1,5 +1,5 @@
 import type { Performance, Session, Setlist, Song } from '../domain/types';
-import type { Database, RecordStore } from './db';
+import type { Database, RecordStore, WriteBatch } from './db';
 import { newId } from './record';
 import { Repository, type ChangeListener } from './repository';
 
@@ -37,6 +37,8 @@ export interface AppData {
   setlists: Repository<Setlist>;
   sessions: Repository<Session>;
   performances: Repository<Performance>;
+  /** Writes batches atomically (e.g. a planned backup import) and notifies the stores. */
+  applyBatches(batches: WriteBatch[]): Promise<void>;
   getSettings(): Promise<AppSettings>;
   saveSettings(settings: AppSettings): Promise<void>;
   /** Device-local key/value (not synchronised). */
@@ -90,6 +92,12 @@ export async function initAppData(
     setlists: repo<Setlist>('setlists'),
     sessions: repo<Session>('sessions'),
     performances: repo<Performance>('performances'),
+    async applyBatches(batches) {
+      const used = batches.filter((b) => b.values.length);
+      if (!used.length) return;
+      await db.putAll(used);
+      for (const b of used) onChange(b.store as RecordStore);
+    },
     async getSettings() {
       return { ...DEFAULT_SETTINGS, ...(await getMeta<AppSettings>(db, 'settings')) };
     },

@@ -3,6 +3,8 @@ import { useEffect, useState } from 'preact/hooks';
 import { deletePerformance, deleteSession, reassignPerformance, sessionTitle } from '../../domain/history';
 import { sortSongs } from '../../domain/song';
 import { SESSION_KIND_LABEL, type Performance, type Session, type SessionKind } from '../../domain/types';
+import { csvDateTime } from '../../portability/csv';
+import { performancesCsv, samplesCsv } from '../../portability/tables';
 import { pooledInTolerance } from '../../stats/history';
 import { BpmChart } from '../charts/BpmChart';
 import { Field } from '../components/Field';
@@ -12,7 +14,8 @@ import { useQuery } from '../hooks';
 import { navigate } from '../router';
 import { data } from '../services/data';
 import { activeSession } from '../services/live';
-import { showUndo } from '../services/toast';
+import { CSV_TYPE, shareFile } from '../services/share';
+import { showToast, showUndo } from '../services/toast';
 
 const KINDS = Object.entries(SESSION_KIND_LABEL) as [SessionKind, string][];
 /** Kind filter of the session list (kept while navigating). */
@@ -124,6 +127,11 @@ export function SessionView({ id }: { id: string }) {
     showUndo('Sessione eliminata', () => void undo());
   };
   const ratio = perfs ? pooledInTolerance(perfs) : null;
+  const exportCsv = async (what: string, csv: string) => {
+    const day = csvDateTime(session.startedAt).slice(0, 10);
+    const name = `${what}-${day}.csv`;
+    if ((await shareFile(name, csv, CSV_TYPE)) === 'downloaded') showToast(`File «${name}» scaricato`);
+  };
 
   return (
     <div class="view">
@@ -167,6 +175,20 @@ export function SessionView({ id }: { id: string }) {
           <textarea value={session.notes} onChange={(e) => void save({ notes: e.currentTarget.value })} />
         </Field>
       </section>
+
+      {perfs && perfs.length > 0 && (
+        <section class="card" style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+          <h2>Esporta CSV</h2>
+          <div class="grid-2">
+            <button type="button" onClick={() => void exportCsv('esecuzioni', performancesCsv(perfs, [session]))}>
+              Esecuzioni
+            </button>
+            <button type="button" onClick={() => void exportCsv('campioni', samplesCsv(perfs))}>
+              Campioni
+            </button>
+          </div>
+        </section>
+      )}
 
       {live ? (
         <p class="muted small">La sessione è in corso: terminala dalla schermata Live per poterla eliminare.</p>
