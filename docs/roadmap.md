@@ -13,7 +13,7 @@ flowchart LR
   L --> H[add-history-statistics ✅]:::done
   H --> D[add-data-portability ✅]:::done
   D --> Y[add-band-sync]
-  L --> K[add-android-app]
+  L --> K[add-android-app ✅]:::done
   L -.registrazioni reali.-> C[calibrate-engine-field]
   classDef done fill:#1f6f3f,color:#fff;
   classDef blocked stroke-dasharray: 5 5;
@@ -30,7 +30,7 @@ flowchart LR
 | 5 | `add-live-performance` | 1, 4 | live-performance | ✅ archiviata |
 | 6 | `add-history-statistics` | 5 | performance-history, statistics | ✅ archiviata |
 | 7 | `add-data-portability` | 6 | data-portability | ✅ archiviata |
-| 8 | `add-android-app` | 5 | android-packaging | da fare |
+| 8 | `add-android-app` | 5 | android-packaging | ✅ archiviata |
 | 9 | `add-band-sync` | 7 | band-sync | ⏸ serve la scelta del backend (utente) |
 | 10 | `calibrate-engine-field` | 5 | tempo-detection (mod.) | ⏸ servono registrazioni reali |
 
