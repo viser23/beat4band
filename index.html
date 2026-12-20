@@ -10,75 +10,7 @@
     <title>beat4band</title>
   </head>
   <body>
-    <main class="app">
-      <header class="topbar">
-        <h1>beat4band</h1>
-        <span id="status" class="pill" data-kind="idle">Fermo</span>
-      </header>
-
-      <section id="readout" class="readout" data-color="gray" aria-live="polite">
-        <div class="bpm-line">
-          <span id="bpm" class="bpm">—</span>
-          <span class="bpm-unit">BPM</span>
-        </div>
-        <div id="verdict" class="verdict">Premi «Avvia» per ascoltare</div>
-        <div class="delta-line">
-          <span>Scarto</span>
-          <strong id="delta">—</strong>
-        </div>
-        <div class="confidence" title="Indicatore euristico, non una probabilità statistica">
-          <span>Confidenza</span>
-          <div class="meter"><div id="conf-bar" class="meter-fill"></div></div>
-          <span id="conf-label">—</span>
-        </div>
-      </section>
-
-      <section class="card target">
-        <label for="target">Target BPM</label>
-        <div class="stepper">
-          <button type="button" id="target-minus" aria-label="Diminuisci target di 1">−1</button>
-          <input id="target" type="number" inputmode="decimal" min="30" max="300" step="0.1" />
-          <button type="button" id="target-plus" aria-label="Aumenta target di 1">+1</button>
-        </div>
-        <label class="tolerance">
-          Tolleranza ±
-          <select id="tolerance">
-            <option value="1">1 BPM</option>
-            <option value="2">2 BPM</option>
-            <option value="3">3 BPM</option>
-            <option value="5">5 BPM</option>
-          </select>
-        </label>
-      </section>
-
-      <section class="card average">
-        <div>
-          <div class="muted">Media provvisoria</div>
-          <div><strong id="avg">—</strong> <span id="avg-detail" class="muted"></span></div>
-        </div>
-        <button type="button" id="reset-avg">Azzera</button>
-      </section>
-
-      <section class="controls">
-        <button type="button" id="start" class="primary">Avvia</button>
-        <label class="file-button">
-          Analizza file…
-          <input id="file" type="file" accept="audio/*" hidden />
-        </label>
-      </section>
-
-      <p id="error" class="error" role="alert" hidden></p>
-
-      <details class="card diagnostics">
-        <summary>Diagnostica</summary>
-        <dl id="diag"></dl>
-      </details>
-
-      <footer class="muted">
-        L'audio viene analizzato solo su questo dispositivo e non viene inviato né salvato.
-        La stima si basa sugli ultimi 8 secondi.
-      </footer>
-    </main>
-    <script type="module" src="/src/main.ts"></script>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

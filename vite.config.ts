@@ -1,12 +1,21 @@
 import { defineConfig } from 'vitest/config';
+import preact from '@preact/preset-vite';
+
+// Node globals without pulling @types/node into the browser type space.
+declare const process: { env: Record<string, string | undefined> };
 import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig({
   // Relative base so the built PWA works from any static host or sub-path.
   base: './',
+  define: {
+    __APP_VERSION__: JSON.stringify(process.env.npm_package_version ?? 'dev'),
+  },
   plugins: [
+    preact(),
     VitePWA({
-      registerType: 'autoUpdate',
+      // Updates are applied on user request, never during listening.
+      registerType: 'prompt',
       includeAssets: ['icons/favicon.svg'],
       manifest: {
         name: 'beat4band',
@@ -31,7 +40,7 @@ export default defineConfig({
     }),
   ],
   test: {
-    include: ['tests/**/*.test.ts'],
+    include: ['tests/**/*.test.{ts,tsx}'],
     environment: 'node',
   },
 });
