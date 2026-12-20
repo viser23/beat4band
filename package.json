@@ -1,7 +1,7 @@
 {
   "name": "beat4band",
   "private": true,
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Rilevazione live del BPM per band: confronto con il tempo target in sala prove e sul palco.",
   "type": "module",
   "engines": {
