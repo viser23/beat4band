@@ -31,7 +31,8 @@ Frame di 1024 campioni, hop di 256 (circa 187 Hz di frequenza dell'inviluppo a 4
 - *Alternative*: energia RMS (meno robusta con i bassi tenuti), metodi complessi (fase), reti neurali (pesanti, fuori perimetro).
 
 ### D3. Stima del periodo: autocorrelazione con prior di tempo
-Ogni 0,5 s si calcola l'autocorrelazione normalizzata delle ultime 8 s di inviluppo per i ritardi corrispondenti all'intervallo BPM configurato (60–200 di default). Il punteggio di ogni ritardo è l'autocorrelazione rafforzata dalle armoniche (`ac(L) + 0,5·ac(2L)`, quando 2L rientra nella finestra), pesata da un prior log-gaussiano sul tempo: centrato su 120 BPM (σ = 1 ottava) senza target, oppure sul target (σ = 0,35 ottave) quando è impostato. Il picco viene raffinato con interpolazione parabolica, così la risoluzione scende sotto il ritardo intero (circa 0,1–0,3 BPM a 120 BPM).
+Ogni 0,5 s si calcola l'autocorrelazione normalizzata delle ultime 8 s di inviluppo per i ritardi corrispondenti all'intervallo BPM configurato (60–200 di default). Il punteggio di ogni ritardo è l'autocorrelazione pesata da un prior log-gaussiano sul tempo: centrato su 120 BPM (σ = 0,6 ottave) senza target, oppure sul target (σ = 0,35 ottave) quando è impostato. Senza target, se il periodo dimezzato ha un'autocorrelazione ≥ 80% di quella scelta, si preferisce il tempo più veloce, cioè la fondamentale. Il periodo viene raffinato con interpolazione parabolica e con i picchi ai multipli 2–4 del periodo: l'errore misurato sui segnali sintetici è < 0,1 BPM.
+- *Nota di implementazione*: un primo tentativo con il rinforzo armonico `ac(L) + 0,5·ac(2L)` favoriva il doppio tempo (60 BPM letto come 120) ed è stato scartato.
 - *Perché*: semplice, deterministico e noto in letteratura (Ellis 2007, Percival & Tzanetakis 2014). Il prior sul target risolve gran parte degli errori di ottava, che sono il caso tipico.
 - *Alternative*: banco di filtri a pettine (Scheirer), tempogramma di Fourier. Si potranno confrontare in seguito usando la stessa suite di test.
 
@@ -62,7 +63,7 @@ Vite 6 (compatibile con Node 20.11), TypeScript strict, Vitest 3, `vite-plugin-p
 ## Risks / Trade-offs
 
 - [Riverbero e saturazione del microfono in sala prove riducono la salienza] → AGC disattivato, flux logaritmico, prove reali per calibrare soglie e guadagni.
-- [Errori di ottava (metà o doppio tempo), soprattutto senza target] → prior sul target; senza target viene mostrato il valore più probabile con confidenza ridotta.
+- [Errori di ottava (metà o doppio tempo), soprattutto senza target] → prior sul target. Misura sui segnali sintetici: senza target, un pattern rock con charleston in ottavi viene letto al doppio o alla metà fuori da ~90–150 BPM; con il target entro ±1 BPM su tutto l'intervallo 60–200, anche con rumore a 0 dB di SNR.
 - [Brani con tempo variabile o rubato] → la finestra di 8 s rende la stima una media locale; questo limite viene dichiarato nell'interfaccia.
 - [Il thread principale viene sospeso a schermo spento] → Wake Lock attivo durante l'ascolto.
 - [Chrome Android può applicare comunque un'elaborazione al microfono, a seconda del dispositivo] → verifica dei vincoli effettivi con `track.getSettings()`, mostrati in un pannello diagnostico.
