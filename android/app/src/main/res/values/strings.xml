@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">beat4band</string>
+    <string name="title_activity_main">beat4band</string>
+    <string name="package_name">it.beat4band.app</string>
+    <string name="custom_url_scheme">it.beat4band.app</string>
+</resources>

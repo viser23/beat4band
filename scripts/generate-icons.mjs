@@ -5,7 +5,8 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const outDir = join(dirname(fileURLToPath(import.meta.url)), '..', 'public', 'icons');
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const outDir = join(root, 'public', 'icons');
 mkdirSync(outDir, { recursive: true });
 
 const BG = [11, 13, 18];
@@ -53,7 +54,7 @@ function encodePng(size, rgba) {
 }
 
 /** Returns [r,g,b,a] for a point in unit coordinates (0..1). */
-function shade(x, y, { maskable }) {
+function shade(x, y, { maskable, transparent = false, round = false }) {
   const cx = x - 0.5;
   const cy = y - 0.5;
   const r = Math.hypot(cx, cy);
@@ -73,6 +74,8 @@ function shade(x, y, { maskable }) {
     if (Math.abs(cx - bx * scale) <= barHalfW && Math.abs(cy) <= bh * scale) return [...WHITE, 255];
   }
   if (r <= ringOuter && r >= ringInner) return [...ACCENT, 255];
+  if (transparent) return [0, 0, 0, 0];
+  if (round) return r <= 0.5 ? [...BG, 255] : [0, 0, 0, 0];
   if (maskable) return [...BG, 255];
   // Rounded-square background for regular icons.
   const corner = 0.18;
@@ -117,6 +120,29 @@ const targets = [
 for (const [name, size, opts] of targets) {
   writeFileSync(join(outDir, name), render(size, opts));
   console.log(`wrote public/icons/${name}`);
+}
+
+// Android launcher icons (Capacitor project), when the platform exists.
+const res = join(root, 'android', 'app', 'src', 'main', 'res');
+const DENSITIES = [
+  ['mdpi', 1],
+  ['hdpi', 1.5],
+  ['xhdpi', 2],
+  ['xxhdpi', 3],
+  ['xxxhdpi', 4],
+];
+try {
+  for (const [density, k] of DENSITIES) {
+    const dir = join(res, `mipmap-${density}`);
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, 'ic_launcher.png'), render(48 * k, { maskable: false }));
+    writeFileSync(join(dir, 'ic_launcher_round.png'), render(48 * k, { maskable: true, round: true }));
+    // Adaptive icon foreground: 108 dp canvas, content inside the 66 dp safe zone.
+    writeFileSync(join(dir, 'ic_launcher_foreground.png'), render(108 * k, { maskable: true, transparent: true }));
+  }
+  console.log('wrote android launcher icons');
+} catch (e) {
+  console.warn('android icons skipped:', e.message);
 }
 
 writeFileSync(

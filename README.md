@@ -1,23 +1,24 @@
 # beat4band
 
-PWA che ascolta la band dal microfono del telefono, stima il tempo (BPM) e lo confronta con il BPM previsto per il brano.
-
-> **Stato: prototipo.** Serve a verificare il motore audio in sala prove. Repertorio, storico, statistiche, esportazioni e sincronizzazione arriveranno con le change OpenSpec successive.
+App per band che ascolta dal microfono del telefono, stima il tempo (BPM) e lo confronta con il BPM previsto per il brano. Funziona come PWA (dal browser, anche offline) e come app Android. I dati restano sul dispositivo.
 
 ## Cosa fa
 
-- Rileva il BPM dal microfono (60–200 BPM) e lo aggiorna ogni 0,5 s su una finestra di 8 s. La prima stima arriva dopo circa 4–5 s.
-- Mostra lo scarto rispetto al **BPM target** con un colore: verde entro ±T, giallo entro ±2T, rosso oltre, grigio se la stima non è affidabile.
-- Mostra una **confidenza euristica** (bassa / media / alta). È un indicatore di qualità, **non** una probabilità statistica.
-- Calcola la **media provvisoria** della ripresa (media ± deviazione standard delle stime affidabili), con il pulsante *Azzera*.
-- Può analizzare anche un **file audio** (metronomo, registrazione di prova) con la stessa catena usata per il microfono.
-- Tiene lo schermo acceso durante l'ascolto (Wake Lock). L'audio non lascia mai il dispositivo.
+- **Live**: rileva il BPM (60–200) e lo aggiorna ogni 0,5 s su una finestra di 8 s; mostra lo scarto dal target con un colore (verde entro ±T, giallo entro ±2T, rosso oltre, grigio se la stima non è affidabile) e una confidenza euristica (bassa / media / alta, **non** una probabilità).
+  - *Ascolto libero* con target impostabile, *Brano* singolo o *Scaletta*.
+  - Riconosce l'inizio e la fine di ogni brano e salva l'esecuzione (un campione al secondo); con la scaletta passa da solo al brano successivo.
+  - Segue le **sezioni** del brano (es. strofa 90, ritornello 120) e, se la band attacca un altro brano della scaletta, propone di passare a quello.
+  - Tiene lo schermo acceso durante l'ascolto. L'audio non lascia mai il telefono e non viene registrato.
+- **Repertorio**: brani con BPM, metro, tonalità, tolleranza, sezioni di tempo e tap tempo.
+- **Scalette**: ordinabili, con data e luogo, avviabili con «▶ Suona».
+- **Storico e statistiche**: sessioni (prova, concerto, studio), grafico BPM nel tempo con la fascia di tolleranza, metriche (media, deviazione, scarto, % in tolleranza, deriva), tendenza per brano ad accelerare o rallentare, brani da curare.
+- **Dati**: backup JSON con unione, CSV per Excel (repertorio, esecuzioni, campioni), importazione del repertorio da CSV.
 
 ### Limiti noti
 
-- **Ambiguità di ottava**: senza target, un pattern con charleston in ottavi fuori da ~90–150 BPM può essere letto al doppio o alla metà del tempo. Con il target impostato (che è il caso normale) l'ambiguità viene risolta.
+- **Ambiguità di ottava**: senza target, un pattern con charleston in ottavi fuori da ~90–150 BPM può essere letto al doppio o alla metà del tempo. Con il target impostato (il caso normale) l'ambiguità viene risolta.
 - La stima è una media degli ultimi 8 s: dopo un cambio di tempo l'app impiega fino a ~10 s per adeguarsi. Non è adatta a passaggi rubato.
-- Le soglie di confidenza e di silenzio sono tarate su segnali sintetici e vanno ricalibrate con registrazioni reali.
+- Le soglie di confidenza e di silenzio sono tarate su segnali sintetici e vanno ricalibrate con registrazioni reali (change `calibrate-engine-field`).
 
 ## Sviluppo
 
@@ -36,12 +37,17 @@ npm run icons      # rigenera le icone in public/icons
 ### Struttura
 
 ```
-src/engine/   motore puro TS (FFT, onset, stima del tempo, confidenza, feedback, media)
-src/audio/    acquisizione browser: getUserMedia + AudioWorklet, sorgente file
-src/ui/       impostazioni persistenti, wake lock
-src/main.ts   interfaccia
-tests/        test con segnali sintetici (click, batteria, rumore, cambi di tempo)
-openspec/     specifiche e change (OpenSpec)
+src/engine/       motore puro TS (FFT, onset, stima del tempo, confidenza, feedback)
+src/audio/        acquisizione: getUserMedia + AudioWorklet, sorgente file
+src/data/         IndexedDB, repository con unione last-writer-wins
+src/domain/       brani, scalette, sessioni, storico
+src/live/         controller della modalità Live e registrazione delle esecuzioni
+src/stats/        metriche di esecuzione e statistiche (funzioni pure)
+src/portability/  backup JSON e CSV
+src/app/          interfaccia Preact (viste, componenti, servizi, grafici SVG)
+android/          progetto Capacitor per l'APK
+tests/            test con segnali sintetici e dati di esempio
+openspec/         specifiche e change (OpenSpec); docs/roadmap.md per l'ordine delle change
 ```
 
 Il motore non dipende dal DOM: `new BpmEngine({ sampleRate })`, poi `engine.process(float32Samples)` restituisce le stime.
@@ -82,18 +88,44 @@ Usa direttamente l'indirizzo GitHub Pages indicato sopra. In alternativa (ad ese
 
 ### Installare la PWA
 
-In Chrome Android: menu ⋮ → **Installa app** (oppure **Aggiungi a schermata Home**). L'app si apre a schermo intero e, dopo la prima visita, funziona anche offline. Non è un APK: un pacchetto Android (Capacitor) è previsto in una fase successiva.
+In Chrome Android: menu ⋮ → **Installa app** (oppure **Aggiungi a schermata Home**). L'app si apre a schermo intero e, dopo la prima visita, funziona anche offline.
+
+## App Android (APK)
+
+Ogni GitHub Release contiene l'APK. Per installarlo:
+
+1. Dal telefono apri la pagina *Releases* del repository e scarica `beat4band-<versione>.apk` (o `…-debug.apk`).
+2. Aprilo: Android chiede di consentire l'installazione da questa origine (*Installa app sconosciute*) per il browser o il file manager. Consentila solo per questa installazione.
+3. Al primo «Avvia» l'app chiede il permesso del microfono.
+
+L'APK contiene la stessa app della PWA, funziona senza rete e si aggiorna installando la versione successiva. I dati dell'APK e della PWA sono separati: per passarli dall'una all'altra usa *Impostazioni → Dati → Esporta backup / Importa backup*.
+
+**Firma.** Senza chiave configurata l'APK è firmato in debug (`-debug` nel nome): si installa, ma la chiave di debug cambia a ogni build della CI, quindi per aggiornare bisogna disinstallare la versione precedente (esporta prima un backup). Per aggiornamenti normali crea una volta una chiave di rilascio:
+
+```bash
+keytool -genkeypair -v -keystore beat4band-release.keystore -alias beat4band \
+  -keyalg RSA -keysize 4096 -validity 10000
+base64 -w0 beat4band-release.keystore   # valore per ANDROID_KEYSTORE_BASE64
+```
+
+e aggiungi nei segreti del repository (*Settings → Secrets and variables → Actions*) `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`. Conserva il file `.keystore` e le password fuori dal repository: senza di essi non si possono pubblicare aggiornamenti installabili sopra la versione precedente.
+
+Build locale (serve JDK 21 e Android SDK, ad esempio da Android Studio): `npm run build && npx cap sync android`, poi apri `android/` in Android Studio oppure `cd android && ./gradlew assembleDebug -PappVersion=0.1.0`.
 
 ## Rilasci
 
-Con un tag `v*` (es. `git tag v0.1.0 && git push origin v0.1.0`) il workflow `release.yml` esegue test e build e crea una GitHub Release con allegato `beat4band-pwa-<tag>.zip`, cioè il contenuto di `dist/` da pubblicare su qualunque hosting statico HTTPS. I tag con trattino (es. `v0.2.0-beta.1`) vengono pubblicati come pre-release.
+Con un tag `v*` (es. `git tag v0.3.0 && git push origin v0.3.0`) il workflow `release.yml` esegue test e build e crea una GitHub Release con:
+
+- `beat4band-pwa-<tag>.zip`: il contenuto di `dist/`, da pubblicare su qualunque hosting statico HTTPS;
+- `beat4band-<tag>.apk` (firmato per il rilascio) oppure `beat4band-<tag>-debug.apk`.
+
+L'APK ha `versionName` uguale al tag senza «v» e `versionCode` = major·10000 + minor·100 + patch. I tag con trattino (es. `v0.3.0-beta.1`) vengono pubblicati come pre-release. Ogni push su `main` compila anche un APK di debug di prova, scaricabile dagli artifact del workflow CI.
 
 ## Specifiche
 
-Il progetto usa [OpenSpec](https://github.com/Fission-AI/OpenSpec). La change corrente è `openspec/changes/add-bpm-prototype/` (proposta, design, specifiche e task).
+Il progetto usa [OpenSpec](https://github.com/Fission-AI/OpenSpec): le specifiche correnti sono in `openspec/specs/`, le change aperte in `openspec/changes/`, quelle completate in `openspec/changes/archive/`. L'ordine di lavoro (DAG) è in [docs/roadmap.md](docs/roadmap.md).
 
 ```bash
 openspec list
-openspec show add-bpm-prototype
-openspec validate add-bpm-prototype --strict
+openspec validate --all --strict
 ```

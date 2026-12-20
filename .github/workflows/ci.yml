@@ -32,3 +32,29 @@ jobs:
           name: beat4band-pwa
           path: dist
           retention-days: 14
+
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+      - run: npm ci
+      - run: npm run build
+      - name: Build debug APK (version 1.2.3 as a check)
+        run: scripts/build-apk.sh v1.2.3 apk | tee apk-info.txt
+      - name: Check versionName and versionCode
+        run: grep -q "versionCode='10203' versionName='1.2.3'" apk-info.txt && grep -q "RECORD_AUDIO" apk-info.txt && grep -q "sdkVersion:'24'" apk-info.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: beat4band-apk-debug
+          path: apk/*.apk
+          retention-days: 7

@@ -14,9 +14,11 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "icons": "node scripts/generate-icons.mjs"
+    "icons": "node scripts/generate-icons.mjs",
+    "android": "npm run build && cap sync android"
   },
   "devDependencies": {
+    "@capacitor/cli": "^7.6.11",
     "@preact/preset-vite": "^2.10.6",
     "fake-indexeddb": "^6.2.9",
     "typescript": "~5.7",
@@ -25,6 +27,9 @@
     "vitest": "^3.2.7"
   },
   "dependencies": {
+    "@capacitor-community/keep-awake": "^7.1.0",
+    "@capacitor/android": "^7.6.11",
+    "@capacitor/core": "^7.6.11",
     "@preact/signals": "^2.12.0",
     "idb": "^8.0.4",
     "preact": "^11.3.0"
