@@ -1,0 +1,175 @@
+/** Default tempo prior centre (BPM) when no target is set. */
+export const DEFAULT_PRIOR_CENTER_BPM = 120;
+/** Width of the generic tempo prior, in octaves. */
+export const DEFAULT_PRIOR_SIGMA_OCTAVES = 0.6;
+/** Width of the prior centred on the target tempo, in octaves. */
+export const TARGET_PRIOR_SIGMA_OCTAVES = 0.35;
+/**
+ * Without a target, a period half as long is preferred when its
+ * autocorrelation is at least this fraction of the chosen one: the pulse is
+ * the fundamental, not a multiple of it.
+ */
+const FUNDAMENTAL_RATIO = 0.8;
+/** Fraction of the window that may be used as autocorrelation lag. */
+const MAX_LAG_FRACTION = 0.6;
+/** Width of the moving average used to detrend the envelope, in seconds. */
+const DETREND_SECONDS = 0.25;
+
+export interface TempoOptions {
+  minBpm: number;
+  maxBpm: number;
+  targetBpm?: number | null;
+}
+
+export interface PeriodicityResult {
+  /** Estimated tempo in BPM, within [minBpm, maxBpm]. */
+  bpm: number;
+  /** Raw normalised autocorrelation at the chosen period, clipped to [0, 1]. */
+  salience: number;
+  /** Beat period in envelope samples (fractional). */
+  lag: number;
+}
+
+/**
+ * Estimates the dominant beat period of an onset envelope via autocorrelation
+ * weighted by a log-Gaussian tempo prior (centred on the target, if any),
+ * refined with parabolic interpolation and the peaks at multiples of the period.
+ */
+export function estimateTempo(
+  envelope: ArrayLike<number>,
+  envelopeRate: number,
+  options: TempoOptions,
+): PeriodicityResult | null {
+  const n = envelope.length;
+  const z = detrend(envelope, envelopeRate);
+  if (!z) return null;
+
+  const lagMin = Math.max(2, Math.floor((60 * envelopeRate) / options.maxBpm));
+  const lagMax = Math.min(Math.floor(n * MAX_LAG_FRACTION) - 1, Math.ceil((60 * envelopeRate) / options.minBpm));
+  if (lagMax <= lagMin + 2) return null;
+
+  const acLimit = Math.floor(n * MAX_LAG_FRACTION);
+  const ac = autocorrelation(z, acLimit);
+
+  const target = options.targetBpm ?? null;
+  const center = target ?? DEFAULT_PRIOR_CENTER_BPM;
+  const sigma = target ? TARGET_PRIOR_SIGMA_OCTAVES : DEFAULT_PRIOR_SIGMA_OCTAVES;
+
+  const weighted = new Float64Array(lagMax + 2);
+  for (let lag = lagMin - 1; lag <= lagMax + 1; lag++) {
+    const bpm = (60 * envelopeRate) / lag;
+    const octaves = Math.log2(bpm / center) / sigma;
+    weighted[lag] = Math.max(0, ac[lag]) * Math.exp(-0.5 * octaves * octaves);
+  }
+
+  let best = -1;
+  let bestValue = 0;
+  for (let lag = lagMin; lag <= lagMax; lag++) {
+    if (weighted[lag] > bestValue && weighted[lag] >= weighted[lag - 1] && weighted[lag] >= weighted[lag + 1]) {
+      bestValue = weighted[lag];
+      best = lag;
+    }
+  }
+  if (best < 0) return null;
+  if (!target) best = preferFundamental(ac, best, lagMin);
+
+  const lag = refinePeriod(ac, best, acLimit);
+  const bpm = clamp((60 * envelopeRate) / lag, options.minBpm, options.maxBpm);
+  const salience = clamp(Math.max(ac[best - 1], ac[best], ac[best + 1]), 0, 1);
+  return { bpm, salience, lag };
+}
+
+/** Removes the local mean, half-wave rectifies and zero-centres the envelope. */
+function detrend(envelope: ArrayLike<number>, envelopeRate: number): Float64Array | null {
+  const n = envelope.length;
+  if (n < 8) return null;
+  const prefix = new Float64Array(n + 1);
+  for (let i = 0; i < n; i++) prefix[i + 1] = prefix[i] + envelope[i];
+  const half = Math.max(1, Math.round((DETREND_SECONDS * envelopeRate) / 2));
+  const y = new Float64Array(n);
+  let mean = 0;
+  for (let i = 0; i < n; i++) {
+    const a = Math.max(0, i - half);
+    const b = Math.min(n, i + half + 1);
+    const local = (prefix[b] - prefix[a]) / (b - a);
+    y[i] = Math.max(0, envelope[i] - local);
+    mean += y[i];
+  }
+  mean /= n;
+  let energy = 0;
+  for (let i = 0; i < n; i++) {
+    y[i] -= mean;
+    energy += y[i] * y[i];
+  }
+  return energy / n > 1e-12 ? y : null;
+}
+
+/** Unbiased autocorrelation normalised by the zero-lag value, for lags [0, maxLag). */
+function autocorrelation(z: Float64Array, maxLag: number): Float64Array {
+  const n = z.length;
+  const ac = new Float64Array(maxLag + 1);
+  let e0 = 0;
+  for (let i = 0; i < n; i++) e0 += z[i] * z[i];
+  e0 /= n;
+  for (let lag = 0; lag <= maxLag; lag++) {
+    let sum = 0;
+    for (let i = 0; i + lag < n; i++) sum += z[i] * z[i + lag];
+    ac[lag] = sum / (n - lag) / e0;
+  }
+  return ac;
+}
+
+/** Moves to half the period while the shorter lag is about as periodic. */
+function preferFundamental(ac: Float64Array, lag: number, lagMin: number): number {
+  for (;;) {
+    const half = Math.round(lag / 2);
+    if (half - 1 < lagMin) return lag;
+    const peak = localMax(ac, half - 1, half + 1);
+    if (ac[peak] < FUNDAMENTAL_RATIO * ac[lag]) return lag;
+    lag = peak;
+  }
+}
+
+function localMax(values: Float64Array, from: number, to: number): number {
+  let best = from;
+  for (let i = from + 1; i <= to; i++) if (values[i] > values[best]) best = i;
+  return best;
+}
+
+/** Sub-sample peak position by parabolic interpolation around integer index i. */
+function parabolicPeak(values: Float64Array, i: number): number {
+  const a = values[i - 1];
+  const b = values[i];
+  const c = values[i + 1];
+  const denom = a - 2 * b + c;
+  if (denom >= 0) return i;
+  return i + clamp((0.5 * (a - c)) / denom, -0.5, 0.5);
+}
+
+/**
+ * Refines the period using the autocorrelation peaks at k·lag (k = 1..4):
+ * longer lags give finer resolution, so the period is the weighted mean of
+ * peak_k / k, weighting each multiple by k.
+ */
+function refinePeriod(ac: Float64Array, lag: number, acLimit: number): number {
+  let weightedSum = parabolicPeak(ac, lag);
+  let weightTotal = 1;
+  for (let k = 2; k <= 4; k++) {
+    const expected = Math.round(k * (weightedSum / weightTotal));
+    const radius = Math.max(2, Math.round(0.03 * expected));
+    if (expected + radius + 1 >= acLimit) break;
+    let peak = -1;
+    for (let j = expected - radius; j <= expected + radius; j++) {
+      if (ac[j] >= ac[j - 1] && ac[j] >= ac[j + 1] && (peak < 0 || ac[j] > ac[peak])) peak = j;
+    }
+    // Ignore weak or missing multiples: they would only add noise.
+    if (peak < 0 || ac[peak] < 0.5 * ac[lag]) continue;
+    weightedSum += parabolicPeak(ac, peak);
+    weightTotal += k;
+  }
+  return weightedSum / weightTotal;
+}
+
+function clamp(x: number, lo: number, hi: number): number {
+  return x < lo ? lo : x > hi ? hi : x;
+}
