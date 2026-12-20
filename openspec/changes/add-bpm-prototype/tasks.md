@@ -40,7 +40,7 @@
 - [x] 6.2 Workflow CI `ci.yml` (npm ci, typecheck, test, build)
 - [x] 6.3 Workflow `release.yml` su tag `v*` con zip della build allegato
 - [x] 6.4 README con istruzioni per provare da telefono (USB, tunnel, staging)
-- [ ] 6.5 Creare il repository GitHub privato e fare il push di `main`
+- [x] 6.5 Creare il repository GitHub privato e fare il push di `main`
 
 ## 7. Validazione
 
