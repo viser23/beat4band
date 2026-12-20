@@ -16,6 +16,7 @@ flowchart LR
   L --> K[add-android-app ✅]:::done
   H --> U[polish-ui-ux ✅]:::done
   L -.registrazioni reali.-> C[calibrate-engine-field]
+  L --> O[fix-octave-sections ✅]:::done
   classDef done fill:#1f6f3f,color:#fff;
   classDef blocked stroke-dasharray: 5 5;
   class Y,C blocked;
@@ -33,8 +34,9 @@ flowchart LR
 | 7 | `add-data-portability` | 6 | data-portability | ✅ archiviata |
 | 8 | `add-android-app` | 5 | android-packaging | ✅ archiviata |
 | 8b | `polish-ui-ux` | 6, 8 | ui-design, statistics (mod.), setlists (mod.) | ✅ archiviata (v0.3.0) |
+| 8c | `fix-octave-sections` | 5 | tempo-detection (mod.), live-performance (mod.) | ✅ archiviata (v0.3.1) |
 | 9 | `add-band-sync` | 7 | band-sync | ⏸ serve la scelta del backend (utente) |
-| 10 | `calibrate-engine-field` | 5 | tempo-detection (mod.) | ⏸ servono registrazioni reali |
+| 10 | `calibrate-engine-field` | 5 | tempo-detection (mod.) | ⏸ prime registrazioni delle prove analizzate (v0.3.1); resta da decidere se pubblicarle |
 
 **Percorso critico**: 2 → 3 → 4 → 5 → 6 → 7 → 9. I nodi 8 e 10 possono procedere in parallelo dopo il 5.
 

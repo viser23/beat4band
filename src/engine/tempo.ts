@@ -27,6 +27,14 @@ const MIN_SEARCH_BPM = 15;
 const MAX_LAG_FRACTION = 0.6;
 /** Width of the moving average used to detrend the envelope, in seconds. */
 const DETREND_SECONDS = 0.25;
+/**
+ * With a target, the range of the guided reading is widened to include the
+ * target times/divided by this ratio, so a song at 220 or 55 BPM can be read.
+ */
+const TARGET_RANGE_RATIO = 1.3;
+/** Hard limits of the widened range (same as the song editor). */
+const ABSOLUTE_MIN_BPM = 30;
+const ABSOLUTE_MAX_BPM = 300;
 
 export interface TempoOptions {
   minBpm: number;
@@ -61,7 +69,7 @@ export function estimateTempo(
   const ac = autocorrelation(z, acLimit);
   const generic = periodicity(ac, envelopeRate, { ...options, targetBpm: null });
   if (!options.targetBpm) return generic;
-  const guided = periodicity(ac, envelopeRate, options);
+  const guided = periodicity(ac, envelopeRate, targetRange(options, options.targetBpm));
   if (!guided || !generic) return guided ?? generic;
   // The target resolves octave ambiguity (same tempo, double or half).
   const octaves = Math.log2(guided.bpm / generic.bpm);
@@ -70,6 +78,15 @@ export function estimateTempo(
   // generic reading unless the guided periodicity is clearly stronger
   // (sparse playing, where the beat itself is absent from the signal).
   return guided.salience >= generic.salience + GUIDED_SALIENCE_MARGIN ? guided : generic;
+}
+
+/** The configured range, widened to include the target with some margin. */
+function targetRange(options: TempoOptions, target: number): TempoOptions {
+  return {
+    ...options,
+    minBpm: Math.max(ABSOLUTE_MIN_BPM, Math.min(options.minBpm, target / TARGET_RANGE_RATIO)),
+    maxBpm: Math.min(ABSOLUTE_MAX_BPM, Math.max(options.maxBpm, target * TARGET_RANGE_RATIO)),
+  };
 }
 
 /** Tempo choice on a precomputed autocorrelation, with or without target prior. */
@@ -101,6 +118,10 @@ function periodicity(ac: Float64Array, envelopeRate: number, options: TempoOptio
   let best = -1;
   let bestValue = 0;
   for (let lag = lagMin; lag <= lagMax; lag++) {
+    // At the edges of the range the weighting is cut off: a lag there is a
+    // peak only if the autocorrelation itself does not keep rising beyond it.
+    if (lag === lagMin && ac[lag - 1] > ac[lag]) continue;
+    if (lag === lagMax && ac[lag + 1] > ac[lag]) continue;
     if (weighted[lag] > bestValue && weighted[lag] >= weighted[lag - 1] && weighted[lag] >= weighted[lag + 1]) {
       bestValue = weighted[lag];
       best = lag;

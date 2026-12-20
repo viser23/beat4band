@@ -228,6 +228,38 @@ describe('live-performance: sezioni', () => {
     expect(h.s.targetBpm).toBe(120);
   });
 
+  it('63 → 150: la sezione veloce letta a metà (75) fa avanzare', () => {
+    // Con target 63 il motore riporta la parte a 150 come ~75 (stessa ottava del target).
+    const h = new Harness('song', [song('A', 63, [63, 150])]);
+    h.feed(20, 63);
+    expect(h.s.sectionIndex).toBe(0);
+    h.feed(5, 74.5);
+    expect(h.s.sectionIndex).toBe(1);
+    expect(h.s.targetBpm).toBe(150);
+  });
+
+  it('100 → 220: il finale letto a 110 fa avanzare', () => {
+    const h = new Harness('song', [song('A', 100, [100, 220])]);
+    h.feed(20, 100);
+    expect(h.s.sectionIndex).toBe(0);
+    h.feed(5, 110);
+    expect(h.s.sectionIndex).toBe(1);
+  });
+
+  it('150 → 63: la sezione lenta letta al doppio (128) fa avanzare', () => {
+    const h = new Harness('song', [song('A', 150, [150, 63])]);
+    h.feed(20, 150);
+    h.feed(5, 128);
+    expect(h.s.sectionIndex).toBe(1);
+  });
+
+  it('niente avanzamento automatico tra sezioni a distanza di ottava (63 → 126)', () => {
+    const h = new Harness('song', [song('A', 63, [63, 126])]);
+    h.feed(20, 63);
+    h.feed(10, 126);
+    expect(h.s.sectionIndex).toBe(0);
+  });
+
   it('niente avanzamento automatico se le sezioni differiscono meno di 3 BPM', () => {
     const h = new Harness('song', [song('A', 120, [120, 122])]);
     h.feed(20, 122);

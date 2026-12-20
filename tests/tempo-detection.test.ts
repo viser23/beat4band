@@ -35,6 +35,22 @@ describe('tempo-detection: intervallo supportato', () => {
   });
 });
 
+describe('tempo-detection: target fuori dall\'intervallo predefinito', () => {
+  it.each([
+    [220, 220],
+    [240, 230],
+    [50, 52],
+  ])('click a %d BPM con target %d → errore ≤ 1,5 BPM', (tempo, target) => {
+    expect(Math.abs(lastBpm(run(clickTrack(tempo, 12, SR), { targetBpm: target })) - tempo)).toBeLessThanOrEqual(1.5);
+  });
+
+  it('nessuna stima fissata sul bordo: click a 214 con target 220 non dà 200', () => {
+    for (const e of run(clickTrack(214, 12, SR), { targetBpm: 220 })) {
+      if (e.bpm !== null) expect(e.bpm).toBeGreaterThan(205);
+    }
+  });
+});
+
 describe('tempo-detection: precisione su segnali controllati', () => {
   it.each([60, 120, 128.5, 160, 190])('click a %d BPM, errore ≤ 1 BPM', (tempo) => {
     expect(Math.abs(lastBpm(run(clickTrack(tempo, 12, SR))) - tempo)).toBeLessThanOrEqual(1);

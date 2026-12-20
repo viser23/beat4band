@@ -99,6 +99,15 @@ const median = (xs: number[]) => {
   return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
 };
 
+/**
+ * Distance (BPM) between a reading and a section tempo, allowing the section
+ * at half or double speed. The engine folds its reading towards the current
+ * target, so a section twice as fast (63 → 150) is read at half speed (75)
+ * until it becomes the target.
+ */
+const octaveDistance = (bpm: number, section: number) =>
+  Math.min(Math.abs(bpm - section), Math.abs(bpm - section / 2), Math.abs(bpm - section * 2));
+
 const isReliable = (e: TempoEstimate) => e.status === 'tracking' && e.bpm !== null && e.level !== 'low';
 
 /**
@@ -332,8 +341,8 @@ export class LiveController {
     if (!song || this.sectionIndex >= song.sections.length - 1) return;
     const cur = song.sections[this.sectionIndex].bpm;
     const nxt = song.sections[this.sectionIndex + 1].bpm;
-    if (Math.abs(nxt - cur) < SECTION_MIN_GAP_BPM || this.override !== null) return;
-    if (Math.abs(bpm - nxt) + SECTION_MARGIN_BPM < Math.abs(bpm - cur)) {
+    if (octaveDistance(nxt, cur) < SECTION_MIN_GAP_BPM || this.override !== null) return;
+    if (octaveDistance(bpm, nxt) + SECTION_MARGIN_BPM < octaveDistance(bpm, cur)) {
       this.closerSince ??= time;
       if (time - this.closerSince >= this.options.sectionHoldSeconds) {
         this.sectionIndex++;
