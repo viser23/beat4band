@@ -4,11 +4,11 @@ context: |
   Progetto: beat4band, app per band che misura il tempo (BPM) suonato dal vivo
   durante prove e concerti e lo confronta con il BPM previsto per il brano.
 
-  Visione a lungo termine (fuori dal primo prototipo, da trattare come change
-  successive): repertorio brani con BPM target e variazioni interne,
-  riconoscimento del brano successivo, storico delle esecuzioni, statistiche,
-  esportazione CSV/JSON, sincronizzazione tra dispositivi, server centrale,
-  APK Android (wrapper tipo Capacitor).
+  Perimetro completo (una change per nodo, DAG in docs/roadmap.md): repertorio
+  con sezioni a tempo diverso, scalette, ascolto live con passaggio automatico
+  al brano successivo, storico e statistiche, esportazione e importazione
+  CSV/JSON, sincronizzazione tra i dispositivi della band tramite server, APK
+  Android con Capacitor.
 
   Piattaforma: PWA in Vite + TypeScript, target principale Chrome su Android.
   Il microfono richiede un contesto sicuro (HTTPS o localhost).

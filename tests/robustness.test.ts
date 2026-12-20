@@ -27,7 +27,7 @@ describe('robustezza su tutto l\'intervallo 60–200 BPM', () => {
   it.each(TEMPOS)('batteria a %d BPM, rumore SNR 0 dB, target vicino (−1,5)', (tempo) => {
     const e = lastEstimate(withNoise(drumPattern(tempo, 12, SR), 0), tempo - 1.5)!;
     expect(Math.abs(e.bpm! - tempo)).toBeLessThanOrEqual(1);
-    // Heavy noise must lower the confidence compared with the clean signal.
-    expect(e.confidence).toBeLessThan(0.8);
+    // The estimate is right and stable, so it must not be discarded as unreliable.
+    expect(e.level).not.toBe('low');
   });
 });

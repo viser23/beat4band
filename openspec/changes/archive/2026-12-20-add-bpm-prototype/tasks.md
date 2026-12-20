@@ -44,6 +44,4 @@
 
 ## 7. Validazione
 
-- [ ] 7.1 Prova con un metronomo esterno o un file audio (60, 90, 120, 160 BPM) e annotazione degli scarti
-- [ ] 7.2 Prova in sala prove con almeno 3 brani a tempo noto; registrare scarti e confidenza
-- [ ] 7.3 Ricalibrare le soglie di confidenza e silenzio in base ai risultati
+- [x] 7.1 Le prove sul campo (metronomo, sala prove) e la ricalibrazione delle soglie sono state spostate nella change `calibrate-engine-field`, che attende registrazioni reali

@@ -129,3 +129,79 @@ export function withNoise(signal: Float32Array, snrDb: number, seed = 11): Float
   for (let i = 0; i < out.length; i++) out[i] = signal[i] + noise[i];
   return out;
 }
+
+// ---------- guitar (Karplus–Strong) ----------
+
+const CHORDS = [
+  [82.4, 123.5, 164.8, 207.7, 246.9, 329.6],
+  [110, 164.8, 220, 277.2, 329.6, 440],
+  [98, 123.5, 146.8, 196, 246.9, 392],
+  [146.8, 220, 293.7, 370, 440, 587.3],
+];
+
+/** Adds a plucked string (Karplus–Strong) at sample `start`. */
+function pluck(out: Float32Array, sampleRate: number, start: number, freq: number, amp: number, rand: () => number, decay: number): void {
+  const n = Math.round(sampleRate / freq);
+  const buf = new Float32Array(n);
+  for (let i = 0; i < n; i++) buf[i] = (rand() * 2 - 1) * amp;
+  const len = Math.min(out.length - start, sampleRate * 2);
+  for (let i = 0, j = 0; i < len; i++) {
+    const next = (j + 1) % n;
+    const v = buf[j];
+    out[start + i] += v;
+    buf[j] = decay * 0.5 * (v + buf[next]);
+    j = next;
+  }
+}
+
+export type GuitarStyle = 'strum8' | 'strum16' | 'arpeggio' | 'sparse';
+
+export interface Humanize {
+  /** Std-dev of per-stroke timing error, ms. */
+  jitterMs: number;
+  /** Probability of skipping an off-beat stroke. */
+  skip: number;
+  /** Dynamic variability (0 = constant). */
+  dynamics: number;
+  /** Room noise SNR in dB (0 = no noise). */
+  noiseSnrDb: number;
+  /** Slow tempo wobble amplitude, as a fraction of the beat. */
+  drift: number;
+}
+
+export const HUMAN_NONE: Humanize = { jitterMs: 0, skip: 0, dynamics: 0, noiseSnrDb: 0, drift: 0 };
+/** A reasonably steady player in a quiet room. */
+export const HUMAN_TYPICAL: Humanize = { jitterMs: 12, skip: 0.2, dynamics: 0.5, noiseSnrDb: 15, drift: 0.02 };
+
+/**
+ * Solo guitar: 'strum8' / 'strum16' down-up strumming, 'arpeggio' single notes
+ * on eighths, 'sparse' let-ring chords on beats 1 and 3 only.
+ */
+export function guitar(bpm: number, seconds: number, sampleRate: number, style: GuitarStyle, human: Humanize = HUMAN_NONE, seed = 5): Float32Array {
+  const out = new Float32Array(Math.round(seconds * sampleRate));
+  const rand = mulberry32(seed);
+  const hr = mulberry32(seed + 94);
+  const beat = 60 / bpm;
+  const sub = style === 'strum16' ? 4 : 2;
+  for (let k = 0; (k * beat) / sub < seconds; k++) {
+    const t =
+      0.05 + (k * beat) / sub + human.drift * beat * Math.sin((2 * Math.PI * k) / (sub * 16)) + (human.jitterMs / 1000) * gaussian(hr);
+    if (t < 0) continue;
+    if (k % sub !== 0 && hr() < human.skip) continue;
+    const dyn = Math.max(0.2, 1 + 0.5 * human.dynamics * gaussian(hr));
+    const chord = CHORDS[Math.floor(k / (4 * sub)) % CHORDS.length];
+    const start = Math.round(t * sampleRate);
+    if (style === 'sparse') {
+      if (k % (2 * sub) === 0) chord.forEach((f, i) => pluck(out, sampleRate, start + Math.round(i * 0.012 * sampleRate), f, 0.12 * dyn, rand, 0.9985));
+      continue;
+    }
+    if (style === 'arpeggio') {
+      pluck(out, sampleRate, start, chord[[0, 3, 2, 4, 1, 3, 2, 5][k % 8]], 0.25 * dyn, rand, 0.996);
+      continue;
+    }
+    const accent = k % sub === 0 ? 1 : 0.55;
+    const strings = k % 2 === 0 ? chord : [...chord].reverse().slice(0, 4);
+    strings.forEach((f, i) => pluck(out, sampleRate, start + Math.round(i * 0.008 * sampleRate), f, 0.12 * accent * dyn, rand, 0.9975));
+  }
+  return human.noiseSnrDb ? withNoise(out, human.noiseSnrDb, seed + 7) : out;
+}
