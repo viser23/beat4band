@@ -14,6 +14,7 @@ flowchart LR
   H --> D[add-data-portability ✅]:::done
   D --> Y[add-band-sync]
   L --> K[add-android-app ✅]:::done
+  H --> U[polish-ui-ux ✅]:::done
   L -.registrazioni reali.-> C[calibrate-engine-field]
   classDef done fill:#1f6f3f,color:#fff;
   classDef blocked stroke-dasharray: 5 5;
@@ -31,6 +32,7 @@ flowchart LR
 | 6 | `add-history-statistics` | 5 | performance-history, statistics | ✅ archiviata |
 | 7 | `add-data-portability` | 6 | data-portability | ✅ archiviata |
 | 8 | `add-android-app` | 5 | android-packaging | ✅ archiviata |
+| 8b | `polish-ui-ux` | 6, 8 | ui-design, statistics (mod.), setlists (mod.) | ✅ archiviata (v0.3.0) |
 | 9 | `add-band-sync` | 7 | band-sync | ⏸ serve la scelta del backend (utente) |
 | 10 | `calibrate-engine-field` | 5 | tempo-detection (mod.) | ⏸ servono registrazioni reali |
 

@@ -5,6 +5,9 @@ import { bootData } from './app/services/data';
 import { initLive } from './app/services/live';
 import { initPwa } from './app/services/pwa';
 import './app/services/target';
+import { loadFonts } from './app/ui/fonts';
+
+loadFonts();
 
 const root = document.getElementById('root')!;
 

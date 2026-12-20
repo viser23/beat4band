@@ -1,51 +1,76 @@
 import { useEffect, useState } from 'preact/hooks';
+import { ArrowDown, ArrowUp, Copy, ListMusic, Music, Play, Plus, Search, Trash2, X } from 'lucide-preact';
 import { addSongs, duplicateSetlist, emptySetlist, resolveItems, validateSetlistName } from '../../domain/setlist';
 import { moveItem, searchSongs, sortSongs } from '../../domain/song';
 import type { Setlist } from '../../domain/types';
 import { Field } from '../components/Field';
-import { fmtBpm } from '../format';
+import { fmtBpm, fmtDate, plural } from '../format';
 import { useQuery } from '../hooks';
 import { navigate } from '../router';
 import { data } from '../services/data';
 import { showToast, showUndo } from '../services/toast';
+import { AppBar } from '../ui/AppBar';
+import { EmptyState } from '../ui/EmptyState';
+import { Menu } from '../ui/Menu';
+import { Sheet } from '../ui/Sheet';
+import { SortableList } from '../ui/Sortable';
 
-function SongPicker({ onAdd, onClose }: { onAdd: (ids: string[]) => void; onClose: () => void }) {
+/** Set by «Crea e aggiungi i brani»: the editor of the new setlist opens the picker once loaded. */
+let openPickerFor: string | null = null;
+
+/** Multi-select song picker shown in a bottom sheet. */
+function SongPicker({ open, onAdd, onClose }: { open: boolean; onAdd: (ids: string[]) => void; onClose: () => void }) {
   const songs = useQuery((d) => d.songs.list(), ['songs']);
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<string[]>([]);
+  useEffect(() => {
+    if (open) {
+      setSelected([]);
+      setQuery('');
+    }
+  }, [open]);
   const visible = songs ? sortSongs(searchSongs(songs, query), 'title') : [];
   const toggle = (id: string) => setSelected(selected.includes(id) ? selected.filter((x) => x !== id) : [...selected, id]);
   return (
-    <section class="card" style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-      <div class="row">
-        <h2 class="spacer" style={{ margin: 0 }}>
-          Aggiungi brani
-        </h2>
-        <button type="button" class="btn-ghost" onClick={onClose}>
-          Chiudi
-        </button>
-      </div>
-      <input type="search" placeholder="Cerca" aria-label="Cerca brani da aggiungere" value={query} onInput={(e) => setQuery(e.currentTarget.value)} />
-      {songs?.length === 0 && (
-        <p class="muted">
-          Il repertorio è vuoto. <a href="#/songs/new">Crea un brano</a>.
-        </p>
+    <Sheet open={open} onClose={onClose} title="Aggiungi brani">
+      {songs?.length === 0 ? (
+        <EmptyState
+          icon={<Music size={30} />}
+          title="Il repertorio è vuoto"
+          actions={
+            <a class="btn btn-accent btn-pill" href="#/songs/new">
+              <Plus size={18} /> Nuovo brano
+            </a>
+          }
+        >
+          Crea prima i brani, poi aggiungili alla scaletta.
+        </EmptyState>
+      ) : (
+        <div class="stack">
+          <label class="row" style={{ position: 'relative' }}>
+            <Search size={18} class="faint" style={{ position: 'absolute', left: '0.9rem', pointerEvents: 'none' }} />
+            <input type="search" placeholder="Cerca" aria-label="Cerca brani da aggiungere" value={query} style={{ paddingLeft: '2.6rem' }} onInput={(e) => setQuery(e.currentTarget.value)} />
+          </label>
+          <ul class="list" style={{ maxHeight: '48dvh', overflowY: 'auto', background: 'var(--surface-2)' }}>
+            {visible.map((s) => (
+              <li key={s.id}>
+                <label class="item" style={{ cursor: 'pointer' }}>
+                  <input type="checkbox" class="tick" checked={selected.includes(s.id)} onChange={() => toggle(s.id)} />
+                  <span class="item-main">
+                    <span class="item-title">{s.title}</span>
+                    {s.artist && <span class="item-sub">{s.artist}</span>}
+                  </span>
+                  <span class="item-value">{fmtBpm(s.bpm)}</span>
+                </label>
+              </li>
+            ))}
+          </ul>
+          <button type="button" class="btn-accent btn-lg btn-block" disabled={!selected.length} onClick={() => onAdd(selected)}>
+            {selected.length ? `Aggiungi ${plural(selected.length, 'brano', 'brani')}` : 'Seleziona i brani'}
+          </button>
+        </div>
       )}
-      <ul class="list" style={{ maxHeight: '45vh', overflowY: 'auto' }}>
-        {visible.map((s) => (
-          <li key={s.id}>
-            <label class="item check">
-              <input type="checkbox" checked={selected.includes(s.id)} onChange={() => toggle(s.id)} />
-              <span class="item-main item-title">{s.title}</span>
-              <span class="item-bpm">{fmtBpm(s.bpm)}</span>
-            </label>
-          </li>
-        ))}
-      </ul>
-      <button type="button" class="btn-primary" disabled={!selected.length} onClick={() => onAdd(selected)}>
-        Aggiungi {selected.length ? `(${selected.length})` : ''}
-      </button>
-    </section>
+    </Sheet>
   );
 }
 
@@ -66,16 +91,28 @@ export function SetlistEditor({ id }: { id: string }) {
         if (!s || s.deletedAt !== null) return setMissing(true);
         setSetlist(s);
         setForm(s);
+        if (openPickerFor === s.id) {
+          openPickerFor = null;
+          setPicking(true);
+        }
       });
   }, [id]);
 
   if (missing) {
     return (
       <div class="view">
-        <p class="empty">Scaletta non trovata.</p>
-        <a class="btn" href="#/setlists">
-          Torna alle scalette
-        </a>
+        <AppBar title="Scaletta" back="#/setlists" />
+        <EmptyState
+          icon={<ListMusic size={30} />}
+          title="Scaletta non trovata"
+          actions={
+            <a class="btn btn-pill" href="#/setlists">
+              Torna alle scalette
+            </a>
+          }
+        >
+          Potrebbe essere stata eliminata.
+        </EmptyState>
       </div>
     );
   }
@@ -96,116 +133,154 @@ export function SetlistEditor({ id }: { id: string }) {
     setNameError(err);
     if (err) return;
     const created = await data().setlists.save({ ...form, name: form.name.trim() });
+    openPickerFor = created.id;
     navigate(`/setlists/${created.id}`, { replace: true });
   };
 
+  const duplicate = async () => {
+    if (!setlist) return;
+    const copy = await data().setlists.save(duplicateSetlist(setlist));
+    showToast('Scaletta duplicata');
+    navigate(`/setlists/${copy.id}`);
+  };
+
+  const remove = async () => {
+    if (!setlist) return;
+    await data().setlists.remove(setlist.id);
+    navigate('/setlists');
+    showUndo(`«${setlist.name}» eliminata`, () => void data().setlists.restore(setlist.id));
+  };
+
   const resolved = setlist && songs ? resolveItems(form.items, songs) : [];
+  const move = (from: number, to: number) => void persist({ items: moveItem(form.items, from, to - from) });
+
+  const details = (
+    <section class="surface stack">
+      <Field label="Nome *" error={nameError}>
+        <input
+          value={form.name}
+          maxLength={120}
+          placeholder="es. Concerto al Circolo"
+          onInput={(e) => setForm({ ...form, name: e.currentTarget.value })}
+          onChange={(e) => void persist({ name: e.currentTarget.value })}
+        />
+      </Field>
+      <div class="grid-2">
+        <Field label="Data">
+          <input type="date" value={form.date ?? ''} onChange={(e) => void persist({ date: e.currentTarget.value || null })} />
+        </Field>
+        <Field label="Luogo">
+          <input value={form.venue} onInput={(e) => setForm({ ...form, venue: e.currentTarget.value })} onChange={(e) => void persist({ venue: e.currentTarget.value })} />
+        </Field>
+      </div>
+      <Field label="Note">
+        <textarea value={form.notes} onInput={(e) => setForm({ ...form, notes: e.currentTarget.value })} onChange={(e) => void persist({ notes: e.currentTarget.value })} />
+      </Field>
+    </section>
+  );
+
+  if (isNew) {
+    return (
+      <div class="view has-bar">
+        <AppBar title="Nuova scaletta" back="#/setlists" />
+        {details}
+        <div class="action-bar">
+          <div>
+            <button type="button" class="btn-accent btn-lg btn-block" onClick={() => void create()}>
+              Crea e aggiungi i brani
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div class="view">
-      <header class="page-header">
-        <a class="btn btn-ghost icon-btn" href="#/setlists" aria-label="Indietro">
-          ←
-        </a>
-        <h1>{isNew ? 'Nuova scaletta' : form.name || 'Scaletta'}</h1>
-        {setlist && setlist.items.length > 0 && (
-          <a class="btn btn-primary" href={`#/live/setlist/${setlist.id}`}>
-            ▶ Suona
+      <AppBar title={form.name || 'Scaletta'} back="#/setlists">
+        {form.items.length > 0 && (
+          <a class="btn btn-accent btn-pill btn-sm" href={`#/live/setlist/${id}`}>
+            <Play size={16} fill="currentColor" /> Suona
           </a>
         )}
-      </header>
+        <Menu
+          label="Altre azioni"
+          items={[
+            { label: 'Duplica', icon: <Copy size={18} />, onSelect: () => void duplicate() },
+            { label: 'Elimina scaletta', icon: <Trash2 size={18} />, danger: true, onSelect: () => void remove() },
+          ]}
+        />
+      </AppBar>
+      {(form.date || form.venue) && <p class="subhead">{[form.date ? fmtDate(Date.parse(`${form.date}T12:00`)) : '', form.venue].filter(Boolean).join(' · ')}</p>}
 
-      <section class="card" style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-        <Field label="Nome *" error={nameError}>
-          <input value={form.name} maxLength={120} onInput={(e) => setForm({ ...form, name: e.currentTarget.value })} onChange={(e) => void persist({ name: e.currentTarget.value })} />
-        </Field>
-        <div class="grid-2">
-          <Field label="Data">
-            <input type="date" value={form.date ?? ''} onChange={(e) => void persist({ date: e.currentTarget.value || null })} />
-          </Field>
-          <Field label="Luogo">
-            <input value={form.venue} onInput={(e) => setForm({ ...form, venue: e.currentTarget.value })} onChange={(e) => void persist({ venue: e.currentTarget.value })} />
-          </Field>
-        </div>
-        <Field label="Note">
-          <textarea value={form.notes} onInput={(e) => setForm({ ...form, notes: e.currentTarget.value })} onChange={(e) => void persist({ notes: e.currentTarget.value })} />
-        </Field>
-        {isNew && (
-          <button type="button" class="btn-primary btn-big" onClick={() => void create()}>
-            Crea scaletta
+      <section class="section">
+        <div class="section-title">
+          <span class="spacer">{plural(form.items.length, 'brano', 'brani')}</span>
+          <button type="button" class="btn-quiet btn-sm btn-pill" style={{ color: 'var(--accent-strong)' }} onClick={() => setPicking(true)}>
+            <Plus size={18} /> Aggiungi
           </button>
-        )}
-      </section>
-
-      {setlist && (
-        <>
-          <div class="row">
-            <h2 class="spacer" style={{ fontSize: '1rem' }}>
-              {form.items.length} brani
-            </h2>
-            {!picking && (
-              <button type="button" onClick={() => setPicking(true)}>
-                + Aggiungi brani
-              </button>
-            )}
+        </div>
+        {form.items.length === 0 ? (
+          <div class="surface">
+            <EmptyState
+              icon={<Music size={30} />}
+              title="Scaletta vuota"
+              actions={
+                <button type="button" class="btn-accent btn-pill" onClick={() => setPicking(true)}>
+                  <Plus size={18} /> Aggiungi brani
+                </button>
+              }
+            >
+              Scegli i brani dal repertorio; potrai riordinarli trascinandoli.
+            </EmptyState>
           </div>
-          {picking && (
-            <SongPicker
-              onClose={() => setPicking(false)}
-              onAdd={(ids) => {
-                setPicking(false);
-                void persist({ items: addSongs(form.items, ids) });
-              }}
-            />
-          )}
-          <ol class="list">
-            {resolved.map(({ item, song }, i) => (
-              <li key={item.id} class={`item${song ? '' : ' unavailable'}`}>
-                <span class="muted num" style={{ width: '1.5rem' }}>
+        ) : (
+          <SortableList
+            items={resolved}
+            keyOf={(r) => r.item.id}
+            labelOf={(r) => r.song?.title ?? 'brano non disponibile'}
+            onMove={move}
+            render={({ item, song }, i, handle) => (
+              <div class={`item${song ? '' : ' unavailable'}`} style={{ paddingLeft: 0, paddingRight: 0, gap: '0.5rem' }}>
+                {handle}
+                <span class="lead lead-num" aria-hidden="true">
                   {i + 1}
                 </span>
                 <div class="item-main">
                   <div class="item-title">{song ? song.title : 'Brano non disponibile'}</div>
                   {song?.sections.length ? <div class="item-sub">{song.sections.map((s) => `${s.name} ${fmtBpm(s.bpm)}`).join(' · ')}</div> : null}
                 </div>
-                {song && <span class="item-bpm">{fmtBpm(song.bpm)}</span>}
-                <button type="button" class="icon-btn" aria-label="Sposta su" disabled={i === 0} onClick={() => void persist({ items: moveItem(form.items, i, -1) })}>
-                  ↑
-                </button>
-                <button type="button" class="icon-btn" aria-label="Sposta giù" disabled={i === form.items.length - 1} onClick={() => void persist({ items: moveItem(form.items, i, 1) })}>
-                  ↓
-                </button>
-                <button type="button" class="icon-btn" aria-label="Rimuovi dalla scaletta" onClick={() => void persist({ items: form.items.filter((x) => x.id !== item.id) })}>
-                  ✕
-                </button>
-              </li>
-            ))}
-          </ol>
-          <div class="grid-2">
-            <button
-              type="button"
-              onClick={async () => {
-                const copy = await data().setlists.save(duplicateSetlist(setlist));
-                showToast('Scaletta duplicata');
-                navigate(`/setlists/${copy.id}`);
-              }}
-            >
-              Duplica
-            </button>
-            <button
-              type="button"
-              style={{ color: 'var(--red)' }}
-              onClick={async () => {
-                await data().setlists.remove(setlist.id);
-                navigate('/setlists');
-                showUndo(`«${setlist.name}» eliminata`, () => void data().setlists.restore(setlist.id));
-              }}
-            >
-              Elimina
-            </button>
-          </div>
-        </>
-      )}
+                {song && <span class="item-value">{fmtBpm(song.bpm)}</span>}
+                <Menu
+                  label={`Azioni per ${song?.title ?? 'la voce'}`}
+                  up={i > 2 && i >= resolved.length - 2}
+                  items={[
+                    { label: 'Sposta su', icon: <ArrowUp size={18} />, disabled: i === 0, onSelect: () => move(i, i - 1) },
+                    { label: 'Sposta giù', icon: <ArrowDown size={18} />, disabled: i === resolved.length - 1, onSelect: () => move(i, i + 1) },
+                    { label: 'Rimuovi dalla scaletta', icon: <X size={18} />, danger: true, onSelect: () => void persist({ items: form.items.filter((x) => x.id !== item.id) }) },
+                  ]}
+                />
+              </div>
+            )}
+          />
+        )}
+        {form.items.length > 1 && <p class="section-note">Tieni premuta la maniglia a sinistra e trascina per cambiare l'ordine.</p>}
+      </section>
+
+      <section class="section">
+        <h2 class="section-title">Dettagli</h2>
+        {details}
+      </section>
+
+      <SongPicker
+        open={picking}
+        onClose={() => setPicking(false)}
+        onAdd={(ids) => {
+          setPicking(false);
+          void persist({ items: addSongs(form.items, ids) });
+          showToast(plural(ids.length, 'brano aggiunto', 'brani aggiunti'));
+        }}
+      />
     </div>
   );
 }

@@ -33,6 +33,14 @@ describe('statistics: metriche di esecuzione', () => {
     expect(performanceStats(samples, 2).driftBpm).toBeCloseTo(6, 10);
   });
 
+  it('sezioni suonate a tempo: deriva e deviazione standard nulle', () => {
+    const samples = Array.from({ length: 180 }, (_, t) => (t < 90 ? s(t, 110, 110) : s(t, 124, 124)));
+    const st = performanceStats(samples, 2);
+    expect(st.driftBpm).toBe(0);
+    expect(st.stdBpm).toBe(0);
+    expect(st.meanBpm).toBe(117);
+  });
+
   it('niente deriva sotto i 60 s validi', () => {
     const samples = Array.from({ length: 50 }, (_, t) => s(t, 120));
     expect(performanceStats(samples, 2).driftBpm).toBeNull();

@@ -1,20 +1,30 @@
+import type { ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
+import { Download, FileSpreadsheet, FileUp, Upload } from 'lucide-preact';
 import { BackupError, backupFileName, createBackup, describeImport, importBackup, parseBackup } from '../../portability/backup';
 import { parseSongsCsv, performancesCsv, samplesCsv, songsCsv, type SongImport } from '../../portability/tables';
 import { plural } from '../format';
+import { withFreshStats } from '../../stats/performance';
 import { data } from '../services/data';
 import { CSV_TYPE, JSON_TYPE, shareFile } from '../services/share';
 import { showToast } from '../services/toast';
 
 type Message = { kind: 'ok' | 'error'; text: string; details?: string[] };
 
-function FilePicker({ label, accept, onFile }: { label: string; accept: string; onFile: (file: File) => void }) {
+function FileRow({ icon, title, sub, accept, onFile }: { icon: ComponentChildren; title: string; sub: string; accept: string; onFile: (file: File) => void }) {
   return (
-    <label class="btn file-button">
-      {label}
+    <label class="item file-button" style={{ cursor: 'pointer' }}>
+      <span class="lead lead-icon" aria-hidden="true">
+        {icon}
+      </span>
+      <span class="item-main">
+        <span class="item-title">{title}</span>
+        <span class="item-sub">{sub}</span>
+      </span>
       <input
         type="file"
         accept={accept}
+        aria-label={title}
         onChange={(e) => {
           const file = e.currentTarget.files?.[0];
           e.currentTarget.value = '';
@@ -22,6 +32,20 @@ function FilePicker({ label, accept, onFile }: { label: string; accept: string; 
         }}
       />
     </label>
+  );
+}
+
+function ActionRow({ icon, title, sub, disabled, onClick }: { icon: ComponentChildren; title: string; sub: string; disabled: boolean; onClick: () => void }) {
+  return (
+    <button type="button" class="item" disabled={disabled} onClick={onClick}>
+      <span class="lead lead-icon" aria-hidden="true">
+        {icon}
+      </span>
+      <span class="item-main">
+        <span class="item-title">{title}</span>
+        <span class="item-sub">{sub}</span>
+      </span>
+    </button>
   );
 }
 
@@ -61,7 +85,7 @@ export function DataSection() {
     run(async () => {
       const d = data();
       if (what === 'songs') return share('repertorio.csv', songsCsv(await d.songs.list()), CSV_TYPE);
-      const perfs = await d.performances.list();
+      const perfs = (await d.performances.list()).map(withFreshStats);
       if (what === 'performances') return share('esecuzioni.csv', performancesCsv(perfs, await d.sessions.list()), CSV_TYPE);
       return share('campioni.csv', samplesCsv(perfs), CSV_TYPE);
     });
@@ -87,34 +111,21 @@ export function DataSection() {
     });
 
   return (
-    <section class="card" style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }} aria-busy={busy}>
-      <h2>Dati</h2>
-      <p class="muted small">Il backup contiene brani, scalette, sessioni ed esecuzioni. Importarlo unisce i dati: per ogni elemento vince la modifica più recente.</p>
-      <div class="grid-2">
-        <button type="button" disabled={busy} onClick={() => void exportBackup()}>
-          Esporta backup
-        </button>
-        <FilePicker label="Importa backup" accept=".json,application/json" onFile={(f) => void importJson(f)} />
-      </div>
-      <h3 class="small muted">Esporta CSV (Excel)</h3>
-      <div class="row wrap">
-        <button type="button" disabled={busy} onClick={() => void exportCsv('songs')}>
-          Repertorio
-        </button>
-        <button type="button" disabled={busy} onClick={() => void exportCsv('performances')}>
-          Esecuzioni
-        </button>
-        <button type="button" disabled={busy} onClick={() => void exportCsv('samples')}>
-          Campioni
-        </button>
-      </div>
-      <FilePicker label="Importa repertorio da CSV" accept=".csv,text/csv" onFile={(f) => void importSongs(f)} />
-      <p class="muted small">Il CSV deve avere un'intestazione con almeno le colonne «titolo» e «bpm» (facoltative: artista, metro, tonalita, note), separate da punto e virgola o virgola.</p>
+    <section class="section" aria-busy={busy}>
+      <h2 class="section-title">Dati</h2>
+      <ul class="list">
+        <li>
+          <ActionRow icon={<Download size={22} />} title="Esporta backup" sub="Tutti i dati in un file, da conservare o passare a un altro telefono" disabled={busy} onClick={() => void exportBackup()} />
+        </li>
+        <li>
+          <FileRow icon={<Upload size={22} />} title="Importa backup" sub="Unisce i dati: per ogni elemento vince la modifica più recente" accept=".json,application/json" onFile={(f) => void importJson(f)} />
+        </li>
+      </ul>
       {message && (
-        <div class={message.kind === 'error' ? 'error' : 'banner'} role="status" style={{ flexDirection: 'column', alignItems: 'stretch' }}>
+        <div class={`result${message.kind === 'error' ? ' bad' : ''}`} role="status">
           <div>{message.text}</div>
           {message.details && message.details.length > 0 && (
-            <ul class="small" style={{ margin: '0.25rem 0 0', paddingLeft: '1.1rem' }}>
+            <ul>
               {message.details.slice(0, 20).map((d) => (
                 <li key={d}>{d}</li>
               ))}
@@ -123,6 +134,24 @@ export function DataSection() {
           )}
         </div>
       )}
+      <h3 class="section-title" style={{ marginTop: '0.75rem' }}>
+        Fogli di calcolo (CSV)
+      </h3>
+      <ul class="list">
+        <li>
+          <ActionRow icon={<FileSpreadsheet size={22} />} title="Esporta il repertorio" sub="Titolo, artista, BPM, metro, sezioni" disabled={busy} onClick={() => void exportCsv('songs')} />
+        </li>
+        <li>
+          <ActionRow icon={<FileSpreadsheet size={22} />} title="Esporta le esecuzioni" sub="Una riga per brano suonato, con le metriche" disabled={busy} onClick={() => void exportCsv('performances')} />
+        </li>
+        <li>
+          <ActionRow icon={<FileSpreadsheet size={22} />} title="Esporta i campioni" sub="Un valore al secondo, per analisi dettagliate" disabled={busy} onClick={() => void exportCsv('samples')} />
+        </li>
+        <li>
+          <FileRow icon={<FileUp size={22} />} title="Importa il repertorio" sub="CSV con colonne «titolo» e «bpm» (artista, metro, tonalita, note facoltative)" accept=".csv,text/csv" onFile={(f) => void importSongs(f)} />
+        </li>
+      </ul>
+      <p class="section-note">I CSV usano il punto e virgola e la virgola decimale, e si aprono correttamente in Excel in italiano.</p>
     </section>
   );
 }

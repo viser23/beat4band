@@ -4,14 +4,14 @@ App per band che ascolta dal microfono del telefono, stima il tempo (BPM) e lo c
 
 ## Cosa fa
 
-- **Live**: rileva il BPM (60–200) e lo aggiorna ogni 0,5 s su una finestra di 8 s; mostra lo scarto dal target con un colore (verde entro ±T, giallo entro ±2T, rosso oltre, grigio se la stima non è affidabile) e una confidenza euristica (bassa / media / alta, **non** una probabilità).
+- **Live**: rileva il BPM (60–200) e lo aggiorna ogni 0,5 s su una finestra di 8 s; mostra lo scarto dal target con un colore (verde entro ±T, giallo entro ±2T, rosso oltre, grigio se la stima non è affidabile) e una confidenza euristica a tre tacche (**non** una probabilità). Avvia/Ferma e il cambio brano stanno in una barra fissa in basso; titolo, sezioni e BPM restano visibili anche su schermi piccoli.
   - *Ascolto libero* con target impostabile, *Brano* singolo o *Scaletta*.
   - Riconosce l'inizio e la fine di ogni brano e salva l'esecuzione (un campione al secondo); con la scaletta passa da solo al brano successivo.
   - Segue le **sezioni** del brano (es. strofa 90, ritornello 120) e, se la band attacca un altro brano della scaletta, propone di passare a quello.
   - Tiene lo schermo acceso durante l'ascolto. L'audio non lascia mai il telefono e non viene registrato.
 - **Repertorio**: brani con BPM, metro, tonalità, tolleranza, sezioni di tempo e tap tempo.
-- **Scalette**: ordinabili, con data e luogo, avviabili con «▶ Suona».
-- **Storico e statistiche**: sessioni (prova, concerto, studio), grafico BPM nel tempo con la fascia di tolleranza, metriche (media, deviazione, scarto, % in tolleranza, deriva), tendenza per brano ad accelerare o rallentare, brani da curare.
+- **Scalette**: con data e luogo, riordinabili trascinando la maniglia (o con «Sposta su/giù»), avviabili con «Suona».
+- **Storico e statistiche**: sessioni (prova, concerto, studio), grafico BPM nel tempo con la fascia di tolleranza, metriche (media, scarto, % in tolleranza, oscillazione e deriva misurate rispetto al target di ogni sezione), tendenza per brano ad accelerare o rallentare, brani da curare.
 - **Dati**: backup JSON con unione, CSV per Excel (repertorio, esecuzioni, campioni), importazione del repertorio da CSV.
 
 ### Limiti noti

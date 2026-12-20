@@ -1,10 +1,15 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { Music, Play, Plus, Timer, Trash2, X } from 'lucide-preact';
 import type { Draft } from '../../data/repository';
 import { cleanSong, emptySong, moveItem, newSection, SECTION_NAME_SUGGESTIONS, validateSong, type SongErrors } from '../../domain/song';
 import { TapTempo } from '../../domain/tap-tempo';
 import { TIME_SIGNATURES, TOLERANCE_OPTIONS, type Song, type TimeSignature } from '../../domain/types';
 import { parseDecimal } from '../../domain/values';
 import { Field } from '../components/Field';
+import { AppBar } from '../ui/AppBar';
+import { EmptyState } from '../ui/EmptyState';
+import { Menu } from '../ui/Menu';
+import { SortableList } from '../ui/Sortable';
 import { fmtBpm } from '../format';
 import { navigate } from '../router';
 import { data, settings } from '../services/data';
@@ -60,16 +65,18 @@ function TapButton({ onBpm }: { onBpm: (bpm: number) => void }) {
   return (
     <button
       type="button"
+      aria-label="Tap tempo: tocca a tempo almeno 4 volte"
+      style={{ minHeight: '3rem' }}
       onPointerDown={(e) => {
         e.preventDefault();
         const bpm = tap.current.tap(performance.now());
         if (bpm !== null) {
           onBpm(bpm);
-          setLabel(`Tap: ${fmtBpm(bpm)}`);
-        } else setLabel(`Tap… (${tap.current.count})`);
+          setLabel(`Tap · ${fmtBpm(bpm)}`);
+        } else setLabel(`Tap… ${tap.current.count}/4`);
       }}
     >
-      {label}
+      <Timer size={18} /> {label}
     </button>
   );
 }
@@ -95,10 +102,18 @@ export function SongEditor({ id }: { id: string }) {
   if (missing) {
     return (
       <div class="view">
-        <p class="empty">Brano non trovato.</p>
-        <a class="btn" href="#/songs">
-          Torna al repertorio
-        </a>
+        <AppBar title="Brano" back="#/songs" />
+        <EmptyState
+          icon={<Music size={30} />}
+          title="Brano non trovato"
+          actions={
+            <a class="btn btn-pill" href="#/songs">
+              Torna al repertorio
+            </a>
+          }
+        >
+          Potrebbe essere stato eliminato.
+        </EmptyState>
       </div>
     );
   }
@@ -111,7 +126,10 @@ export function SongEditor({ id }: { id: string }) {
     const draft = fromForm(form, base);
     const errs = validateSong(draft);
     setErrors(errs);
-    if (Object.keys(errs).length) return;
+    if (Object.keys(errs).length) {
+      document.querySelector<HTMLElement>('.field.invalid input, .section-row .field-error')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      return;
+    }
     await data().songs.save(cleanSong(draft));
     showToast(isNew ? 'Brano aggiunto' : 'Brano salvato');
     navigate('/songs');
@@ -132,136 +150,151 @@ export function SongEditor({ id }: { id: string }) {
     set({ sections: [...form.sections, { id: s.id, name: s.name, bpm: fmtBpm(s.bpm) }] });
   };
 
+  const sectionError = (i: number) => errors[`sections.${i}.name`] ?? errors[`sections.${i}.bpm`];
+
   return (
-    <div class="view">
-      <header class="page-header">
-        <a class="btn btn-ghost icon-btn" href="#/songs" aria-label="Indietro">
-          ←
-        </a>
-        <h1>{isNew ? 'Nuovo brano' : form.title || 'Brano'}</h1>
+    <div class="view has-bar">
+      <AppBar title={isNew ? 'Nuovo brano' : form.title || 'Brano'} back="#/songs">
         {!isNew && (
-          <a class="btn btn-primary" href={`#/live/song/${id}`}>
-            ▶ Suona
-          </a>
+          <>
+            <a class="btn btn-quiet btn-pill btn-sm" href={`#/live/song/${id}`}>
+              <Play size={16} fill="currentColor" /> Suona
+            </a>
+            <Menu label="Altre azioni" items={[{ label: 'Elimina brano', icon: <Trash2 size={18} />, danger: true, onSelect: () => void remove() }]} />
+          </>
         )}
-      </header>
+      </AppBar>
 
       <form
-        class="card"
-        style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}
+        id="song-form"
+        class="stack"
+        style={{ gap: '1.25rem' }}
         onSubmit={(e) => {
           e.preventDefault();
           void save();
         }}
         noValidate
       >
-        <Field label="Titolo *" error={errors.title}>
-          <input value={form.title} maxLength={120} onInput={(e) => set({ title: e.currentTarget.value })} />
-        </Field>
-        <Field label="Artista">
-          <input value={form.artist} onInput={(e) => set({ artist: e.currentTarget.value })} />
-        </Field>
-        <div class="grid-2" style={{ alignItems: 'end' }}>
-          <Field label="BPM *" error={errors.bpm}>
-            <input inputMode="decimal" value={form.bpm} onInput={(e) => set({ bpm: e.currentTarget.value })} />
+        <section class="surface stack">
+          <Field label="Titolo *" error={errors.title}>
+            <input value={form.title} maxLength={120} placeholder="es. Strade di notte" onInput={(e) => set({ title: e.currentTarget.value })} />
           </Field>
-          <TapButton onBpm={(bpm) => set({ bpm: fmtBpm(bpm) })} />
-        </div>
-        <div class="grid-2">
-          <Field label="Metro" error={errors.timeSignature}>
-            <select value={form.timeSignature} onChange={(e) => set({ timeSignature: e.currentTarget.value as TimeSignature })}>
-              {TIME_SIGNATURES.map((t) => (
-                <option key={t}>{t}</option>
-              ))}
-            </select>
+          <Field label="Artista">
+            <input value={form.artist} onInput={(e) => set({ artist: e.currentTarget.value })} />
           </Field>
-          <Field label="Tonalità">
-            <input value={form.key} placeholder="es. La minore" onInput={(e) => set({ key: e.currentTarget.value })} />
-          </Field>
-        </div>
-        <Field label="Tolleranza" error={errors.toleranceBpm}>
-          <select value={form.tolerance} onChange={(e) => set({ tolerance: e.currentTarget.value })}>
-            <option value="">Predefinita (±{settings.value.toleranceBpm} BPM)</option>
-            {TOLERANCE_OPTIONS.map((t) => (
-              <option key={t} value={t}>
-                ±{t} BPM
-              </option>
-            ))}
-          </select>
-        </Field>
+        </section>
 
-        <div class="field">
-          <span>Sezioni a tempo diverso</span>
-          {form.sections.length === 0 && <span class="muted small">Nessuna: il brano ha un solo tempo.</span>}
+        <section class="section">
+          <h2 class="section-title">Tempo</h2>
+          <div class="surface stack">
+            <div class="grid-2" style={{ alignItems: 'end' }}>
+              <Field label="BPM *" error={errors.bpm}>
+                <input
+                  inputMode="decimal"
+                  value={form.bpm}
+                  class="display"
+                  style={{ fontSize: '1.375rem', fontWeight: 700 }}
+                  onInput={(e) => set({ bpm: e.currentTarget.value })}
+                />
+              </Field>
+              <TapButton onBpm={(bpm) => set({ bpm: fmtBpm(bpm) })} />
+            </div>
+            <div class="grid-2">
+              <Field label="Metro" error={errors.timeSignature}>
+                <select value={form.timeSignature} onChange={(e) => set({ timeSignature: e.currentTarget.value as TimeSignature })}>
+                  {TIME_SIGNATURES.map((t) => (
+                    <option key={t}>{t}</option>
+                  ))}
+                </select>
+              </Field>
+              <Field label="Tolleranza" error={errors.toleranceBpm}>
+                <select value={form.tolerance} onChange={(e) => set({ tolerance: e.currentTarget.value })}>
+                  <option value="">Predef. ±{settings.value.toleranceBpm}</option>
+                  {TOLERANCE_OPTIONS.map((t) => (
+                    <option key={t} value={t}>
+                      ±{t} BPM
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            </div>
+          </div>
+        </section>
+
+        <section class="section">
+          <h2 class="section-title">Sezioni a tempo diverso</h2>
           <datalist id="section-names">
             {SECTION_NAME_SUGGESTIONS.map((n) => (
               <option key={n} value={n} />
             ))}
           </datalist>
-          <ol class="list">
-            {form.sections.map((s, i) => (
-              <li key={s.id} class="item" style={{ flexWrap: 'wrap', gap: '0.4rem' }}>
-                <input
-                  aria-label={`Nome sezione ${i + 1}`}
-                  list="section-names"
-                  value={s.name}
-                  style={{ flex: '2 1 8rem' }}
-                  onInput={(e) => setSection(i, { name: e.currentTarget.value })}
-                />
-                <input
-                  aria-label={`BPM sezione ${i + 1}`}
-                  inputMode="decimal"
-                  value={s.bpm}
-                  style={{ flex: '1 1 4.5rem' }}
-                  onInput={(e) => setSection(i, { bpm: e.currentTarget.value })}
-                />
-                <button type="button" class="icon-btn" aria-label="Sposta su" disabled={i === 0} onClick={() => set({ sections: moveItem(form.sections, i, -1) })}>
-                  ↑
-                </button>
-                <button
-                  type="button"
-                  class="icon-btn"
-                  aria-label="Sposta giù"
-                  disabled={i === form.sections.length - 1}
-                  onClick={() => set({ sections: moveItem(form.sections, i, 1) })}
-                >
-                  ↓
-                </button>
-                <button type="button" class="icon-btn" aria-label="Elimina sezione" onClick={() => set({ sections: form.sections.filter((_, j) => j !== i) })}>
-                  ✕
-                </button>
-                {(errors[`sections.${i}.name`] || errors[`sections.${i}.bpm`]) && (
-                  <span class="field-error" style={{ flexBasis: '100%' }}>
-                    {errors[`sections.${i}.name`] ?? errors[`sections.${i}.bpm`]}
-                  </span>
-                )}
-              </li>
-            ))}
-          </ol>
-          <button type="button" onClick={addSection}>
-            + Aggiungi sezione
+          {form.sections.length > 0 && (
+            <SortableList
+              items={form.sections}
+              keyOf={(s) => s.id}
+              labelOf={(s) => s.name || 'sezione'}
+              onMove={(from, to) => set({ sections: moveItem(form.sections, from, to - from) })}
+              render={(s, i, handle) => (
+                <>
+                  <div class="section-row">
+                    {handle}
+                    <input aria-label={`Nome sezione ${i + 1}`} list="section-names" value={s.name} onInput={(e) => setSection(i, { name: e.currentTarget.value })} />
+                    <input
+                      aria-label={`BPM sezione ${i + 1}`}
+                      inputMode="decimal"
+                      value={s.bpm}
+                      class="display"
+                      style={{ fontWeight: 700, textAlign: 'center' }}
+                      onInput={(e) => setSection(i, { bpm: e.currentTarget.value })}
+                    />
+                    <button type="button" class="btn-icon" aria-label={`Elimina sezione ${s.name}`} onClick={() => set({ sections: form.sections.filter((_, j) => j !== i) })}>
+                      <X size={20} />
+                    </button>
+                  </div>
+                  {sectionError(i) && (
+                    <p class="field-error" style={{ padding: '0 0.75rem 0.5rem 3.25rem' }}>
+                      {sectionError(i)}
+                    </p>
+                  )}
+                </>
+              )}
+            />
+          )}
+          <button type="button" class="btn-block" onClick={addSection}>
+            <Plus size={18} /> Aggiungi sezione
           </button>
-        </div>
-
-        <Field label="Note">
-          <textarea value={form.notes} onInput={(e) => set({ notes: e.currentTarget.value })} />
-        </Field>
-
-        {Object.keys(errors).length > 0 && (
-          <p class="field-error" role="alert">
-            Correggi i campi evidenziati.
+          <p class="section-note">
+            {form.sections.length
+              ? 'Durante il live la sezione avanza da sola quando cambiate tempo. Trascina la maniglia per riordinare.'
+              : 'Ad esempio strofa a 92 e ritornello a 100: durante il live il target segue la sezione.'}
           </p>
-        )}
-        <button type="submit" class="btn-primary btn-big">
-          Salva
-        </button>
+        </section>
+
+        <section class="section">
+          <h2 class="section-title">Altro</h2>
+          <div class="surface stack">
+            <Field label="Tonalità">
+              <input value={form.key} placeholder="es. La minore" onInput={(e) => set({ key: e.currentTarget.value })} />
+            </Field>
+            <Field label="Note">
+              <textarea value={form.notes} placeholder="Attacco, cambi, indicazioni per la band…" onInput={(e) => set({ notes: e.currentTarget.value })} />
+            </Field>
+          </div>
+        </section>
       </form>
 
-      {!isNew && (
-        <button type="button" class="btn-ghost" style={{ color: 'var(--red)' }} onClick={() => void remove()}>
-          Elimina brano
-        </button>
-      )}
+      <div class="action-bar">
+        <div class="stack-sm">
+          {Object.keys(errors).length > 0 && (
+            <p class="field-error center" role="alert">
+              Correggi i campi evidenziati.
+            </p>
+          )}
+          <button type="submit" form="song-form" class="btn-accent btn-lg btn-block">
+            {isNew ? 'Aggiungi brano' : 'Salva'}
+          </button>
+        </div>
+      </div>
     </div>
   );
 }

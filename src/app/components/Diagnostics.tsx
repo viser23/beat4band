@@ -27,8 +27,10 @@ export function Diagnostics() {
   const wl = audio.wakeLock.value;
   rows.push(['Schermo sempre acceso', wl === 'unsupported' ? 'non supportato' : wl === 'active' ? 'attivo' : 'inattivo']);
   return (
-    <details class="card">
-      <summary>Diagnostica</summary>
+    <div class="stack-sm">
+      <div class="section-title" style={{ padding: 0 }}>
+        Diagnostica
+      </div>
       <dl class="kv">
         {rows.map(([k, v]) => (
           <>
@@ -37,6 +39,6 @@ export function Diagnostics() {
           </>
         ))}
       </dl>
-    </details>
+    </div>
   );
 }

@@ -31,21 +31,32 @@ export function performanceStats(samples: readonly PerformanceSample[], toleranc
   const bpms = valid.map((s) => s.bpm!);
   const devs = valid.map((s) => s.bpm! - s.target);
   const m = mean(bpms);
+  const md = mean(devs);
   let driftBpm: number | null = null;
   if (valid.length >= DRIFT_MIN_SECONDS) {
     const t0 = valid[0].t;
     const t1 = valid[valid.length - 1].t;
-    const first = valid.filter((s) => s.t < t0 + DRIFT_WINDOW_SECONDS).map((s) => s.bpm!);
-    const last = valid.filter((s) => s.t > t1 - DRIFT_WINDOW_SECONDS).map((s) => s.bpm!);
+    // On the deviation from each sample's target, so planned section changes are not "drift".
+    const first = valid.filter((s) => s.t < t0 + DRIFT_WINDOW_SECONDS).map((s) => s.bpm! - s.target);
+    const last = valid.filter((s) => s.t > t1 - DRIFT_WINDOW_SECONDS).map((s) => s.bpm! - s.target);
     driftBpm = mean(last) - mean(first);
   }
   return {
     ...base,
     meanBpm: m,
-    stdBpm: Math.sqrt(mean(bpms.map((b) => (b - m) ** 2))),
-    meanDeviation: mean(devs),
+    // Spread of the deviation: equals the BPM standard deviation when the target is constant.
+    stdBpm: Math.sqrt(mean(devs.map((d) => (d - md) ** 2))),
+    meanDeviation: md,
     meanAbsDeviation: mean(devs.map(Math.abs)),
     inTolerance: devs.filter((d) => Math.abs(d) <= toleranceBpm + 1e-9).length / devs.length,
     driftBpm,
   };
+}
+
+/**
+ * Performance with metrics recomputed from its samples, so records saved by
+ * older versions follow the current definitions.
+ */
+export function withFreshStats<T extends { samples: readonly PerformanceSample[]; toleranceBpm: number; stats: PerformanceStats | null }>(p: T): T {
+  return p.samples.length ? { ...p, stats: performanceStats(p.samples, p.toleranceBpm) } : p;
 }

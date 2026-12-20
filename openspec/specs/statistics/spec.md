@@ -4,7 +4,7 @@
 TBD - created by archiving change add-history-statistics. Update Purpose after archive.
 ## Requirements
 ### Requirement: Metriche di esecuzione
-Per ogni esecuzione l'app MUST calcolare, sui soli campioni con confidenza almeno media: BPM medio, deviazione standard, scarto medio con segno e scarto medio assoluto rispetto al target di ciascun campione, percentuale di campioni in tolleranza e durata. Per esecuzioni con almeno 60 s di campioni validi SHALL calcolare anche la deriva (media degli ultimi 30 s meno media dei primi 30 s).
+Per ogni esecuzione l'app MUST calcolare, sui soli campioni con confidenza almeno media: BPM medio, scarto medio con segno e scarto medio assoluto rispetto al target di ciascun campione, deviazione standard dello scarto, percentuale di campioni in tolleranza e durata. Per esecuzioni con almeno 60 s di campioni validi SHALL calcolare anche la deriva (scarto medio degli ultimi 30 s meno scarto medio dei primi 30 s). Senza sezioni deviazione e deriva coincidono con quelle del BPM; con le sezioni misurano l'errore della band e non il cambio di tempo previsto.
 
 #### Scenario: Calcolo
 - **WHEN** un'esecuzione ha target 100, tolleranza 2 e campioni validi 99, 101, 103, 105
@@ -15,8 +15,12 @@ Per ogni esecuzione l'app MUST calcolare, sui soli campioni con confidenza almen
 - **THEN** quei campioni non entrano in nessuna metrica, ma contano nella percentuale di campioni validi
 
 #### Scenario: Deriva
-- **WHEN** un'esecuzione di 3 minuti ha media 118 nei primi 30 s e 124 negli ultimi 30 s
+- **WHEN** un'esecuzione di 3 minuti con target 120 ha media 118 nei primi 30 s e 124 negli ultimi 30 s
 - **THEN** la deriva è +6 BPM
+
+#### Scenario: Sezioni suonate a tempo
+- **WHEN** un brano con sezioni 110 e 124 viene suonato esattamente a 110 e poi a 124 per 3 minuti
+- **THEN** la deriva e la deviazione standard sono 0
 
 ### Requirement: Statistiche per brano
 Per ogni brano l'app SHALL mostrare il numero di esecuzioni, lo scarto medio e la % in tolleranza sulle ultime 10, un grafico dell'andamento dello scarto medio per esecuzione e la tendenza: "tende ad accelerare" se lo scarto medio supera +T/2, "tende a rallentare" se è inferiore a −T/2, "stabile" altrimenti (T = tolleranza effettiva). Con meno di 3 esecuzioni MUST mostrare "dati insufficienti".

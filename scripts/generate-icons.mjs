@@ -9,8 +9,8 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const outDir = join(root, 'public', 'icons');
 mkdirSync(outDir, { recursive: true });
 
-const BG = [11, 13, 18];
-const ACCENT = [34, 197, 94];
+const BG = [11, 12, 16];
+const ACCENT = [165, 148, 255];
 const WHITE = [240, 244, 248];
 
 const CRC_TABLE = new Uint32Array(256).map((_, n) => {
@@ -148,8 +148,8 @@ try {
 writeFileSync(
   join(outDir, 'favicon.svg'),
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
-  <rect width="100" height="100" rx="18" fill="#0b0d12"/>
-  <circle cx="50" cy="50" r="38" fill="none" stroke="#22c55e" stroke-width="8"/>
+  <rect width="100" height="100" rx="18" fill="#0b0c10"/>
+  <circle cx="50" cy="50" r="38" fill="none" stroke="#a594ff" stroke-width="8"/>
   <g fill="#f0f4f8">
     <rect x="31.8" y="42" width="6.4" height="16"/>
     <rect x="39.3" y="35" width="6.4" height="30"/>

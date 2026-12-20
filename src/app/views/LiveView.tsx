@@ -1,8 +1,8 @@
 import { useEffect } from 'preact/hooks';
-import { SESSION_KIND_LABEL, TOLERANCE_OPTIONS, type SessionKind } from '../../domain/types';
+import { ChevronRight, FileAudio, Flag, Info, ListMusic, Mic, Music, Play, RotateCcw, Save, SkipBack, SkipForward, Square, TriangleAlert, Wrench, X } from 'lucide-preact';
+import { SESSION_KIND_LABEL, type SessionKind } from '../../domain/types';
 import type { LiveMode } from '../../live/controller';
 import { sortSongs } from '../../domain/song';
-import { BpmStepper } from '../components/BpmStepper';
 import { Diagnostics } from '../components/Diagnostics';
 import { Readout } from '../components/Readout';
 import { SessionSummary } from '../components/SessionSummary';
@@ -25,57 +25,294 @@ import {
   summarySessionId,
 } from '../services/live';
 import { effectiveTarget } from '../services/target';
+import { AppBar } from '../ui/AppBar';
+import { Menu } from '../ui/Menu';
+import { normalizeBpm, parseDecimal } from '../../domain/values';
 
-export function StatusPill() {
+function Status() {
   const e = audio.latest.value;
-  if (!audio.running.value) return <span class="pill">Fermo</span>;
-  if (e?.status === 'weak-signal') return <span class="pill" data-kind="warn">Segnale debole</span>;
+  if (!audio.running.value) return <span class="status">Fermo</span>;
+  if (e?.status === 'weak-signal') return <span class="status" data-kind="warn">Segnale debole</span>;
   return (
-    <span class="pill" data-kind="live">
-      {audio.diagnostics.value?.source === 'file' ? 'File' : 'In ascolto'}
+    <span class="status" data-kind="live">
+      {audio.diagnostics.value?.source === 'file' ? 'Da file' : 'In ascolto'}
     </span>
   );
 }
 
-function AverageCard() {
-  const avg = audio.average.value;
+const MODES: [LiveMode, string][] = [
+  ['free', 'Libera'],
+  ['song', 'Brano'],
+  ['setlist', 'Scaletta'],
+];
+
+/** Mode, song/setlist and session type: shown only while not listening. */
+function Setup() {
+  const cfg = liveConfig.value;
+  const songs = useQuery((d) => d.songs.list().then((s) => sortSongs(s, 'title')), ['songs']);
+  const setlists = useQuery((d) => d.setlists.list(), ['setlists']);
+  const choose = (mode: LiveMode, refId: string | null) => {
+    if (mode === 'free') navigate('/live');
+    else if (refId) navigate(`/live/${mode}/${refId}`);
+  };
+  const noSongs = songs?.length === 0;
+  const noSetlists = setlists?.length === 0;
   return (
-    <section class="card row">
-      <div class="spacer">
-        <div class="muted">Media provvisoria</div>
-        <div>
-          <span class="stat-big">{avg.mean === null ? '—' : `${fmt1(avg.mean)} BPM`}</span>{' '}
-          {avg.std !== null && (
-            <span class="muted">
-              ± {fmt1(avg.std)} · {avg.count} stime
-            </span>
-          )}
-        </div>
+    <section class="stack-sm" aria-label="Preparazione">
+      <span class="mini-label" aria-hidden="true">Cosa suonate</span>
+      <div class="segmented" role="group" aria-label="Modalità di ascolto">
+        {MODES.map(([mode, label]) => (
+          <button
+            key={mode}
+            type="button"
+            aria-pressed={cfg.mode === mode}
+            disabled={(mode === 'song' && noSongs) || (mode === 'setlist' && noSetlists)}
+            onClick={() => {
+              if (mode === 'free') choose('free', null);
+              else if (mode === 'song' && songs?.length) choose('song', songs[0].id);
+              else if (mode === 'setlist' && setlists?.length) choose('setlist', setlists[0].id);
+            }}
+          >
+            {label}
+          </button>
+        ))}
       </div>
-      <button type="button" onClick={resetAverage}>
-        Azzera
-      </button>
+      {cfg.mode === 'song' && songs && songs.length > 0 && (
+        <select aria-label="Brano da suonare" value={cfg.refId ?? ''} onChange={(e) => choose('song', e.currentTarget.value)}>
+          {songs.map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.title} · {fmtBpm(s.bpm)} BPM
+            </option>
+          ))}
+        </select>
+      )}
+      {cfg.mode === 'setlist' && setlists && setlists.length > 0 && (
+        <select aria-label="Scaletta da suonare" value={cfg.refId ?? ''} onChange={(e) => choose('setlist', e.currentTarget.value)}>
+          {setlists.map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.name} · {plural(s.items.length, 'brano', 'brani')}
+            </option>
+          ))}
+        </select>
+      )}
+      {!activeSession.value && <span class="mini-label" aria-hidden="true">Tipo di sessione</span>}
+      {!activeSession.value && (
+        <div class="segmented" role="group" aria-label="Tipo di sessione">
+          {(Object.entries(SESSION_KIND_LABEL) as [SessionKind, string][]).map(([k, label]) => (
+            <button key={k} type="button" aria-pressed={sessionKind.value === k} onClick={() => (sessionKind.value = k)}>
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
     </section>
   );
 }
 
-function ListenControls() {
-  const running = audio.running.value;
-  const disabled = audio.busy.value || (!running && supportError !== null);
-  const error = audio.error.value ?? (!running ? supportError : null);
+function SessionLine() {
+  const s = activeSession.value;
+  if (!s) return null;
   return (
-    <>
-      <section class="grid-2" style={{ gridTemplateColumns: '2fr 1fr' }}>
-        <button
-          type="button"
-          class={`btn-big ${running ? 'btn-danger' : 'btn-primary'}`}
-          disabled={disabled}
-          onClick={() => void (running ? stopAudio() : startMicrophoneListening())}
-        >
-          {running ? 'Ferma' : 'Avvia'}
+    <p class="subhead">
+      {SESSION_KIND_LABEL[s.kind]} dalle {fmtTime(s.startedAt)} · {plural(sessionPerformanceCount.value, 'esecuzione registrata', 'esecuzioni registrate')}
+    </p>
+  );
+}
+
+function SongContext() {
+  const snap = liveSnapshot.value;
+  if (!snap || snap.mode === 'free') return null;
+  if (snap.phase === 'completed') {
+    return (
+      <section class="surface stack-sm" aria-label="Scaletta">
+        <div class="row">
+          <Flag size={22} />
+          <h2 class="spacer">Scaletta completata</h2>
+        </div>
+        <p class="muted small">Tutti i brani sono stati suonati. Termina la sessione per vedere il riepilogo.</p>
+        <div class="grid-2">
+          <button type="button" onClick={() => liveCommand((c) => c.previous())}>
+            <SkipBack size={18} /> Ultimo brano
+          </button>
+          <button type="button" class="btn-accent" onClick={() => void endSession()}>
+            Termina sessione
+          </button>
+        </div>
+      </section>
+    );
+  }
+  const song = snap.current!;
+  const phase = snap.phase === 'playing' ? `in esecuzione · ${fmtDuration(snap.elapsed ?? 0)}` : audio.running.value ? 'in attesa dell\'attacco' : 'pronto';
+  return (
+    <section class="song-context" aria-label="Brano corrente">
+      <div class="overline">
+        {snap.mode === 'setlist' ? `Brano ${snap.index + 1} di ${snap.queue.length} · ` : ''}
+        {phase}
+      </div>
+      <h2 class="song-title">{song.title}</h2>
+      {song.sections.length > 0 && (
+        <div class="chips" role="group" aria-label="Sezioni del brano">
+          {song.sections.map((s, i) => (
+            <button key={i} type="button" class="chip" aria-pressed={snap.sectionIndex === i} onClick={() => liveCommand((c) => c.selectSection(i))}>
+              {s.name} <b>{fmtBpm(s.bpm)}</b>
+            </button>
+          ))}
+        </div>
+      )}
+      {snap.next && (
+        <div class="next-up">
+          Poi: <b>{snap.next.title}</b> · {fmtBpm(snap.next.bpm)} BPM
+        </div>
+      )}
+    </section>
+  );
+}
+
+function SetlistQueue() {
+  const snap = liveSnapshot.value;
+  if (!snap || snap.mode !== 'setlist') return null;
+  return (
+    <details class="tools">
+      <summary>
+        <ListMusic size={20} /> Scaletta ({snap.queue.length})
+        <ChevronRight size={20} class="chev" />
+      </summary>
+      <ol class="list" style={{ margin: '0 0.5rem 0.5rem', background: 'var(--surface-2)' }}>
+        {snap.queue.map((q, i) => (
+          <li key={i}>
+            <button
+              type="button"
+              class={`item${q ? '' : ' unavailable'}`}
+              disabled={!q}
+              aria-current={i === snap.index ? 'true' : undefined}
+              onClick={() => liveCommand((c) => c.select(i))}
+              style={i === snap.index ? { background: 'var(--accent-soft)' } : undefined}
+            >
+              <span class="lead lead-num">{i + 1}</span>
+              <span class="item-main">
+                <span class="item-title">{q ? q.title : 'Brano non disponibile'}</span>
+                {snap.played.includes(i) && <span class="item-sub">suonato</span>}
+              </span>
+              {q && <span class="item-value">{fmtBpm(q.bpm)}</span>}
+            </button>
+          </li>
+        ))}
+      </ol>
+    </details>
+  );
+}
+
+function Suggestion() {
+  const s = liveSnapshot.value?.suggestion;
+  if (!s) return null;
+  return (
+    <div class="suggestion" role="alert">
+      <span class="spacer">
+        Altro brano?
+        <b>{s.title}</b>
+      </span>
+      <button type="button" class="btn-accent btn-pill" onClick={() => liveCommand((c) => c.acceptSuggestion())}>
+        Passa a {fmtBpm(s.bpm)}
+      </button>
+      <button type="button" class="btn-icon" aria-label="No, resta su questo brano" onClick={() => liveCommand((c) => c.dismissSuggestion())}>
+        <X size={20} />
+      </button>
+    </div>
+  );
+}
+
+/** −1 / value / +1. Free mode: the value is editable and remembered; song mode: temporary override. */
+function TargetRow() {
+  const snap = liveSnapshot.value;
+  if (!snap || snap.mode === 'free') {
+    const value = settings.value.freeTargetBpm;
+    const set = (bpm: number | null) => bpm !== null && void updateSettings({ freeTargetBpm: bpm });
+    return (
+      <div class="target-row">
+        <button type="button" aria-label="Target: diminuisci di 1" onClick={() => set(normalizeBpm(value - 1))}>
+          −1
         </button>
+        <label class="target-value">
+          <span class="k">Target BPM · tolleranza ±{settings.value.toleranceBpm}</span>
+          <input
+            key={value}
+            inputMode="decimal"
+            aria-label="Target BPM"
+            defaultValue={fmtBpm(value)}
+            onChange={(e) => {
+              const bpm = normalizeBpm(parseDecimal(e.currentTarget.value));
+              if (bpm === null) e.currentTarget.value = fmtBpm(value);
+              else set(bpm);
+            }}
+            onFocus={(e) => e.currentTarget.select()}
+          />
+        </label>
+        <button type="button" aria-label="Target: aumenta di 1" onClick={() => set(normalizeBpm(value + 1))}>
+          +1
+        </button>
+      </div>
+    );
+  }
+  if (!snap.current) return null;
+  return (
+    <div class="stack-sm">
+      <div class="target-row">
+        <button type="button" aria-label="Target: diminuisci di 1" onClick={() => liveCommand((c) => c.adjustTarget(-1))}>
+          −1
+        </button>
+        <div class="target-value">
+          <div class="k">{snap.overridden ? `Target modificato (era ${fmtBpm(snap.baseTargetBpm)})` : `Target · tolleranza ±${snap.toleranceBpm}`}</div>
+          <div class="v">{fmtBpm(snap.targetBpm)}</div>
+        </div>
+        <button type="button" aria-label="Target: aumenta di 1" onClick={() => liveCommand((c) => c.adjustTarget(1))}>
+          +1
+        </button>
+      </div>
+      {snap.overridden && (
+        <div class="target-extra">
+          <button type="button" class="btn-quiet btn-sm" onClick={() => liveCommand((c) => c.clearOverride())}>
+            <RotateCcw size={16} /> Ripristina {fmtBpm(snap.baseTargetBpm)}
+          </button>
+          <button type="button" class="btn-quiet btn-sm" onClick={() => void saveTargetToSong()}>
+            <Save size={16} /> Salva nel brano
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Tools() {
+  const avg = audio.average.value;
+  return (
+    <details class="tools">
+      <summary>
+        <Wrench size={20} /> Strumenti
+        <ChevronRight size={20} class="chev" />
+      </summary>
+      <div class="tools-body">
+        <div class="stack-sm">
+          <div class="section-title" style={{ padding: 0 }}>
+            Media della ripresa
+          </div>
+          <div class="row">
+            <div class="spacer">
+              <span class="display" style={{ fontSize: '1.375rem', fontWeight: 700 }}>
+                {avg.mean === null ? '—' : `${fmt1(avg.mean)} BPM`}
+              </span>
+              {avg.std !== null && (
+                <div class="muted small">
+                  ± {fmt1(avg.std)} su {plural(avg.count, 'stima', 'stime')}
+                </div>
+              )}
+            </div>
+            <button type="button" class="btn-sm" onClick={resetAverage}>
+              Azzera
+            </button>
+          </div>
+        </div>
         <label class="btn file-button">
-          Analizza file…
+          <FileAudio size={18} /> Analizza un file audio
           <input
             type="file"
             accept="audio/*"
@@ -87,256 +324,99 @@ function ListenControls() {
             }}
           />
         </label>
-      </section>
-      {error && (
-        <p class="error" role="alert">
-          {error}
-        </p>
-      )}
-    </>
-  );
-}
-
-const MODES: [LiveMode, string][] = [
-  ['free', 'Libera'],
-  ['song', 'Brano'],
-  ['setlist', 'Scaletta'],
-];
-
-function ModePicker() {
-  const cfg = liveConfig.value;
-  const locked = liveSnapshot.value?.phase === 'playing';
-  const songs = useQuery((d) => d.songs.list().then((s) => sortSongs(s, 'title')), ['songs']);
-  const setlists = useQuery((d) => d.setlists.list(), ['setlists']);
-  const choose = (mode: LiveMode, refId: string | null) => {
-    if (mode === 'free') navigate('/live');
-    else if (refId) navigate(`/live/${mode}/${refId}`);
-    else void configureLive({ mode, refId: null });
-  };
-  const pending = cfg.mode;
-  return (
-    <section class="card" style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-      <div class="segmented" role="group" aria-label="Modalità di ascolto">
-        {MODES.map(([mode, label]) => (
-          <button
-            key={mode}
-            type="button"
-            disabled={locked}
-            aria-pressed={pending === mode}
-            onClick={() => {
-              if (mode === 'free') choose('free', null);
-              else if (mode === 'song' && songs?.length) choose('song', songs[0].id);
-              else if (mode === 'setlist' && setlists?.length) choose('setlist', setlists[0].id);
-            }}
-          >
-            {label}
-          </button>
-        ))}
+        <Diagnostics />
       </div>
-      {cfg.mode === 'song' && songs && (
-        <select aria-label="Brano" disabled={locked} value={cfg.refId ?? ''} onChange={(e) => choose('song', e.currentTarget.value)}>
-          {songs.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.title} ({fmtBpm(s.bpm)})
-            </option>
-          ))}
-        </select>
-      )}
-      {cfg.mode === 'setlist' && setlists && (
-        <select aria-label="Scaletta" disabled={locked} value={cfg.refId ?? ''} onChange={(e) => choose('setlist', e.currentTarget.value)}>
-          {setlists.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.name} ({s.items.length} brani)
-            </option>
-          ))}
-        </select>
-      )}
-      {((cfg.mode === 'free' && songs?.length === 0) || false) && <span class="muted small">Aggiungi brani al repertorio per usare le modalità Brano e Scaletta.</span>}
-    </section>
+    </details>
   );
 }
 
-function SessionBar() {
-  const s = activeSession.value;
-  if (!s) {
-    return (
-      <label class="row muted small">
-        <span>Tipo di sessione</span>
-        <select style={{ width: 'auto' }} value={sessionKind.value} onChange={(e) => (sessionKind.value = e.currentTarget.value as SessionKind)}>
-          {Object.entries(SESSION_KIND_LABEL).map(([k, label]) => (
-            <option key={k} value={k}>
-              {label}
-            </option>
-          ))}
-        </select>
-      </label>
-    );
-  }
+function GettingStarted() {
+  const counts = useQuery(async (d) => ({ songs: (await d.songs.list()).length, setlists: (await d.setlists.list()).length }), ['songs', 'setlists']);
+  if (!counts || counts.songs > 0) return null;
   return (
-    <section class="row card" style={{ padding: '0.4rem 0.75rem' }}>
-      <div class="spacer small">
-        <strong>{SESSION_KIND_LABEL[s.kind]}</strong> dalle {fmtTime(s.startedAt)} · {plural(sessionPerformanceCount.value, 'esecuzione', 'esecuzioni')}
-      </div>
-      <button type="button" onClick={() => void endSession()}>
-        Termina sessione
-      </button>
-    </section>
-  );
-}
-
-function SongPanel() {
-  const snap = liveSnapshot.value;
-  if (!snap || snap.mode === 'free') return null;
-  if (snap.phase === 'completed') {
-    return (
-      <section class="card">
-        <h2>Scaletta completata</h2>
-        <div class="row">
-          <button type="button" onClick={() => liveCommand((c) => c.previous())}>
-            ← Ultimo brano
-          </button>
-          <button type="button" class="btn-primary" onClick={() => void endSession()}>
-            Termina sessione
-          </button>
-        </div>
-      </section>
-    );
-  }
-  const song = snap.current!;
-  const phase = snap.phase === 'playing' ? `In esecuzione · ${fmtDuration(snap.elapsed ?? 0)}` : audio.running.value ? 'In attesa dell\'attacco…' : 'Pronto';
-  return (
-    <section class="card" style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-      <div class="row">
-        <div class="item-main">
-          {snap.mode === 'setlist' && (
-            <div class="muted small">
-              Brano {snap.index + 1} di {snap.queue.length} · {phase}
-            </div>
-          )}
-          {snap.mode === 'song' && <div class="muted small">{phase}</div>}
-          <div class="stat-big" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-            {song.title}
+    <section class="section">
+      <h2 class="section-title">Per iniziare</h2>
+      <ol class="steps">
+        <li>
+          <a href="#/songs/new">
+            <span class="spacer">
+              <b>Aggiungi i brani</b>
+              <div class="muted small">Titolo e BPM, anche con il tap tempo</div>
+            </span>
+            <ChevronRight size={20} class="chev" />
+          </a>
+        </li>
+        <li>
+          <a href="#/setlists/new" class={counts.setlists > 0 ? 'done' : ''}>
+            <span class="spacer">
+              <b>Crea una scaletta</b>
+              <div class="muted small">L'app passa da sola al brano successivo</div>
+            </span>
+            <ChevronRight size={20} class="chev" />
+          </a>
+        </li>
+        <li>
+          <div class="step">
+            <span class="spacer">
+              <b>Premi Avvia e suonate</b>
+              <div class="muted small">Ogni brano viene salvato nello storico</div>
+            </span>
           </div>
-          {snap.next && (
-            <div class="muted small">
-              Poi: {snap.next.title} ({fmtBpm(snap.next.bpm)})
-            </div>
-          )}
-        </div>
-      </div>
-      {song.sections.length > 0 && (
-        <div class="chips" role="group" aria-label="Sezioni">
-          {song.sections.map((s, i) => (
-            <button key={i} type="button" class="chip" aria-pressed={snap.sectionIndex === i} onClick={() => liveCommand((c) => c.selectSection(i))}>
-              {s.name} {fmtBpm(s.bpm)}
-            </button>
-          ))}
-        </div>
-      )}
-      {snap.mode === 'setlist' && (
-        <div class="grid-2">
-          <button type="button" disabled={snap.index === 0} onClick={() => liveCommand((c) => c.previous())}>
-            ← Precedente
-          </button>
-          <button type="button" onClick={() => liveCommand((c) => c.next())}>
-            Successivo →
-          </button>
-        </div>
-      )}
-      {snap.mode === 'setlist' && (
-        <details>
-          <summary>Scaletta</summary>
-          <ol class="list">
-            {snap.queue.map((q, i) => (
-              <li key={i}>
-                <button
-                  type="button"
-                  class={`item${q ? '' : ' unavailable'}`}
-                  style={{ width: '100%', textAlign: 'left' }}
-                  disabled={!q}
-                  aria-current={i === snap.index ? 'true' : undefined}
-                  onClick={() => liveCommand((c) => c.select(i))}
-                >
-                  <span class="muted num">{i + 1}</span>
-                  <span class="item-main item-title">
-                    {q ? q.title : 'Brano non disponibile'} {i === snap.index ? '◀' : ''}
-                  </span>
-                  {snap.played.includes(i) && <span class="badge green">suonato</span>}
-                  {q && <span class="item-bpm">{fmtBpm(q.bpm)}</span>}
-                </button>
-              </li>
-            ))}
-          </ol>
-        </details>
-      )}
+        </li>
+      </ol>
+      <p class="section-note">Puoi anche provare subito in modalità libera con un target qualsiasi.</p>
     </section>
   );
 }
 
-function SuggestionBanner() {
-  const s = liveSnapshot.value?.suggestion;
-  if (!s) return null;
+function Dock() {
+  const snap = liveSnapshot.value;
+  const running = audio.running.value;
+  const disabled = audio.busy.value || (!running && supportError !== null);
+  const setlist = snap?.mode === 'setlist' && snap.phase !== 'completed';
+  const main = (
+    <button
+      type="button"
+      class={`btn-main ${running ? 'btn-strong' : 'btn-accent'}`}
+      disabled={disabled}
+      onClick={() => void (running ? stopAudio() : startMicrophoneListening())}
+    >
+      {running ? <Square size={20} fill="currentColor" /> : <Play size={22} fill="currentColor" />}
+      {running ? 'Ferma' : 'Avvia'}
+    </button>
+  );
   return (
-    <div class="banner" role="alert">
-      <span class="spacer">
-        Sembra «{s.title}» ({fmtBpm(s.bpm)} BPM)
-      </span>
-      <button type="button" class="btn-primary" onClick={() => liveCommand((c) => c.acceptSuggestion())}>
-        Passa
-      </button>
-      <button type="button" class="btn-ghost" onClick={() => liveCommand((c) => c.dismissSuggestion())}>
-        No
-      </button>
+    <div class="dock">
+      <div class={`dock-inner${setlist ? '' : ' single'}`}>
+        {setlist && (
+          <button type="button" class="btn-side" aria-label="Brano precedente" disabled={snap!.index === 0} onClick={() => liveCommand((c) => c.previous())}>
+            <SkipBack size={22} />
+          </button>
+        )}
+        {main}
+        {setlist && (
+          <button type="button" class="btn-side" aria-label="Brano successivo" onClick={() => liveCommand((c) => c.next())}>
+            <SkipForward size={22} />
+          </button>
+        )}
+      </div>
     </div>
   );
 }
 
-function TargetPanel() {
-  const snap = liveSnapshot.value;
-  if (!snap || snap.mode === 'free') {
-    return (
-      <section class="card grid-2" style={{ gridTemplateColumns: '2fr 1fr', alignItems: 'end' }}>
-        <BpmStepper label="Target BPM" value={settings.value.freeTargetBpm} onChange={(bpm) => void updateSettings({ freeTargetBpm: bpm })} />
-        <label class="field">
-          <span>Tolleranza ±</span>
-          <select value={String(settings.value.toleranceBpm)} onChange={(e) => void updateSettings({ toleranceBpm: Number(e.currentTarget.value) })}>
-            {TOLERANCE_OPTIONS.map((t) => (
-              <option key={t} value={t}>
-                {t} BPM
-              </option>
-            ))}
-          </select>
-        </label>
-      </section>
-    );
-  }
-  if (!snap.current) return null;
+function Summary({ sessionId }: { sessionId: string }) {
   return (
-    <section class="card" style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-      <div class="row">
-        <button type="button" aria-label="Target: diminuisci di 1" onClick={() => liveCommand((c) => c.adjustTarget(-1))}>
-          −1
-        </button>
-        <div class="spacer" style={{ textAlign: 'center' }}>
-          <div class="muted small">Target{snap.overridden ? ' (modificato)' : ''}</div>
-          <div class="stat-big">{fmtBpm(snap.targetBpm)}</div>
-          <div class="muted small">tolleranza ±{snap.toleranceBpm}</div>
+    <div class="view has-dock">
+      <AppBar title="Riepilogo della sessione" />
+      <SessionSummary sessionId={sessionId} />
+      <div class="dock">
+        <div class="dock-inner single">
+          <button type="button" class="btn-main btn-accent" onClick={dismissSummary}>
+            <Mic size={20} /> Nuova sessione
+          </button>
         </div>
-        <button type="button" aria-label="Target: aumenta di 1" onClick={() => liveCommand((c) => c.adjustTarget(1))}>
-          +1
-        </button>
       </div>
-      {snap.overridden && (
-        <div class="grid-2">
-          <button type="button" onClick={() => liveCommand((c) => c.clearOverride())}>
-            Ripristina {fmtBpm(snap.baseTargetBpm)}
-          </button>
-          <button type="button" onClick={() => void saveTargetToSong()}>
-            Salva nel brano
-          </button>
-        </div>
-      )}
-    </section>
+    </div>
   );
 }
 
@@ -351,38 +431,44 @@ export function LiveView({ segments }: { segments: string[] }) {
     }
   }, [mode, refId]);
 
+  if (summarySessionId.value) return <Summary sessionId={summarySessionId.value} />;
+
+  const running = audio.running.value;
   const target = effectiveTarget.value;
-  if (summarySessionId.value) {
-    return (
-      <div class="view">
-        <header class="page-header">
-          <h1>Riepilogo sessione</h1>
-        </header>
-        <SessionSummary sessionId={summarySessionId.value} />
-        <button type="button" class="btn-primary btn-big" onClick={dismissSummary}>
-          Nuova sessione
-        </button>
-      </div>
-    );
-  }
+  const error = audio.error.value ?? (!running ? supportError : null);
+  const free = !liveSnapshot.value || liveSnapshot.value.mode === 'free';
   return (
-    <div class="view">
-      <header class="page-header">
-        <h1>Live</h1>
-        <StatusPill />
-      </header>
-      {!audio.running.value && <ModePicker />}
-      <SessionBar />
-      <SongPanel />
-      <SuggestionBanner />
-      <Readout estimate={audio.latest.value} running={audio.running.value} targetBpm={target.bpm} toleranceBpm={target.toleranceBpm} />
-      <TargetPanel />
-      <ListenControls />
-      <AverageCard />
-      <Diagnostics />
-      <p class="muted small" style={{ textAlign: 'center' }}>
-        L'audio viene analizzato solo su questo dispositivo e non viene inviato né salvato. La stima si basa sugli ultimi 8 secondi.
+    <div class="view has-dock" style={{ gap: '1rem' }}>
+      <AppBar title="Live">
+        <Status />
+        <Menu
+          label="Altre azioni"
+          items={[
+            { label: 'Termina sessione', icon: <Flag size={18} />, onSelect: () => void endSession(), hidden: !activeSession.value },
+            { label: 'Vai al repertorio', icon: <Music size={18} />, onSelect: () => navigate('/songs') },
+          ]}
+        />
+      </AppBar>
+      {!running && <SessionLine />}
+      {!running && <Setup />}
+      {error && (
+        <p class="error" role="alert">
+          <TriangleAlert size={20} />
+          <span>{error}</span>
+        </p>
+      )}
+      <SongContext />
+      <Suggestion />
+      <Readout estimate={audio.latest.value} running={running} targetBpm={target.bpm} toleranceBpm={target.toleranceBpm} />
+      <TargetRow />
+      {free && !running && <GettingStarted />}
+      <SetlistQueue />
+      <Tools />
+      <p class="privacy-note">
+        <Info size={16} style={{ marginTop: '0.1rem' }} />
+        <span>L'audio viene analizzato solo su questo telefono e non viene registrato né inviato. La stima usa gli ultimi 8 secondi.</span>
       </p>
+      <Dock />
     </div>
   );
 }

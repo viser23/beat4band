@@ -31,11 +31,20 @@ function renderRoute(segments: string[]): JSX.Element {
   }
 }
 
+/** Screens with a fixed bar above the navigation (the toast must sit above it). */
+function bottomBar(segments: string[]): string {
+  if (segments[0] === 'live') return ' has-dock';
+  if ((segments[0] === 'songs' || segments[0] === 'setlists') && segments[1] === 'new') return ' has-bar';
+  if (segments[0] === 'songs' && segments[1]) return ' has-bar';
+  return '';
+}
+
 export function App() {
-  const showMini = audio.running.value && route.value.segments[0] !== 'live';
+  const segments = route.value.segments;
+  const showMini = audio.running.value && segments[0] !== 'live';
   return (
-    <div class={`app${showMini ? ' has-minibar' : ''}`}>
-      <div class="view" style={{ paddingBottom: 0, gap: '0.5rem' }}>
+    <div class={`app${showMini ? ' has-minibar' : ''}${bottomBar(segments)}`}>
+      <div class="view" style={{ paddingBottom: 0 }}>
         <Banners />
       </div>
       {renderRoute(route.value.segments)}

@@ -38,7 +38,7 @@ Vincoli dell'APK, che ha `versionCode = MAJOR·10000 + MINOR·100 + PATCH`:
 
 ## 3. Versione e tag
 
-1. `npm version X.Y.Z --no-git-tag-version`: la versione di `package.json` è quella mostrata in *Impostazioni → Dispositivo → Versione*.
+1. `npm version X.Y.Z --no-git-tag-version`: la versione di `package.json` è quella mostrata in *Impostazioni → Informazioni → Versione*.
 2. Commit e push su `main`.
 3. Tag **uguale** alla versione con la «v» davanti: `git tag vX.Y.Z && git push origin vX.Y.Z`.
 
@@ -64,7 +64,7 @@ Durata: circa 3–5 minuti. La versione online (GitHub Pages) non dipende dal ta
   - al primo «Avvia» Android chiede il microfono;
   - lo schermo resta acceso durante l'ascolto;
   - l'app funziona in modalità aereo.
-- [ ] *Impostazioni → Versione* mostra la nuova versione, sia nell'APK sia nella PWA (la PWA propone «Aggiorna» al primo avvio dopo il deploy).
+- [ ] *Impostazioni → Informazioni → Versione* mostra la nuova versione, sia nell'APK sia nella PWA (la PWA propone «Aggiorna» al primo avvio dopo il deploy).
 - [ ] Se servono, aggiungi a mano alla release note le istruzioni per gli utenti (es. «esporta un backup prima di aggiornare»).
 
 ## Firma dell'APK

@@ -78,7 +78,7 @@ export function BpmChart({ samples, toleranceBpm }: { samples: readonly Performa
       <title>{summary}</title>
       {yTicks.map((v) => (
         <g key={`y${v}`}>
-          <line x1={PAD.left} x2={W - PAD.right} y1={y(v)} y2={y(v)} stroke="var(--border)" stroke-width="1" />
+          <line x1={PAD.left} x2={W - PAD.right} y1={y(v)} y2={y(v)} stroke="var(--line)" stroke-width="1" />
           <text x={PAD.left - 4} y={y(v) + 3} text-anchor="end">
             {v}
           </text>
@@ -89,11 +89,11 @@ export function BpmChart({ samples, toleranceBpm }: { samples: readonly Performa
           {fmtDuration(v)}
         </text>
       ))}
-      <polygon points={[...upper, ...lower].join(' ')} fill="var(--green)" fill-opacity="0.18" />
-      <path d={targetPath} stroke="var(--green)" stroke-width="1.5" stroke-dasharray="4 3" fill="none" />
-      <path d={line} stroke="var(--blue)" stroke-width="2" fill="none" stroke-linejoin="round" />
+      <polygon points={[...upper, ...lower].join(' ')} fill="var(--ok)" fill-opacity="0.18" />
+      <path d={targetPath} stroke="var(--ok)" stroke-width="1.5" stroke-dasharray="4 3" fill="none" />
+      <path d={line} stroke="var(--accent)" stroke-width="2" fill="none" stroke-linejoin="round" />
       {outside.map((s) => (
-        <circle key={s.t} cx={x(s.t + 0.5)} cy={y(s.bpm!)} r="1.8" fill="var(--red)" />
+        <circle key={s.t} cx={x(s.t + 0.5)} cy={y(s.bpm!)} r="1.8" fill="var(--bad)" />
       ))}
     </svg>
   );
@@ -110,21 +110,21 @@ export function TrendChart({ perfs, toleranceBpm }: { perfs: readonly Performanc
   const y = scale(-lim, lim, H - PAD.bottom, PAD.top);
   const half = toleranceBpm / 2;
   const yTicks = ticks(-lim, lim, tickStep(2 * lim, [0.5, 1, 2, 5, 10, 20], 6));
-  const colour = (d: number) => (Math.abs(d) <= half ? 'var(--green)' : Math.abs(d) <= toleranceBpm ? 'var(--yellow)' : 'var(--red)');
+  const colour = (d: number) => (Math.abs(d) <= half ? 'var(--ok)' : Math.abs(d) <= toleranceBpm ? 'var(--warn)' : 'var(--bad)');
   return (
     <svg class="chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={summary}>
       <title>{summary}</title>
       {yTicks.map((v) => (
         <g key={`y${v}`}>
-          <line x1={PAD.left} x2={W - PAD.right} y1={y(v)} y2={y(v)} stroke="var(--border)" stroke-width="1" />
+          <line x1={PAD.left} x2={W - PAD.right} y1={y(v)} y2={y(v)} stroke="var(--line)" stroke-width="1" />
           <text x={PAD.left - 4} y={y(v) + 3} text-anchor="end">
             {v > 0 ? `+${v}` : v}
           </text>
         </g>
       ))}
-      <rect x={PAD.left} width={W - PAD.left - PAD.right} y={y(half)} height={y(-half) - y(half)} fill="var(--green)" fill-opacity="0.15" />
-      <line x1={PAD.left} x2={W - PAD.right} y1={y(0)} y2={y(0)} stroke="var(--green)" stroke-dasharray="4 3" />
-      <polyline points={devs.map((d, i) => `${f(x(i))},${f(y(d))}`).join(' ')} stroke="var(--blue)" stroke-width="2" fill="none" />
+      <rect x={PAD.left} width={W - PAD.left - PAD.right} y={y(half)} height={y(-half) - y(half)} fill="var(--ok)" fill-opacity="0.15" />
+      <line x1={PAD.left} x2={W - PAD.right} y1={y(0)} y2={y(0)} stroke="var(--ok)" stroke-dasharray="4 3" />
+      <polyline points={devs.map((d, i) => `${f(x(i))},${f(y(d))}`).join(' ')} stroke="var(--accent)" stroke-width="2" fill="none" />
       {devs.map((d, i) => (
         <circle key={points[i].id} cx={x(i)} cy={y(d)} r="3.5" fill={colour(d)} />
       ))}
