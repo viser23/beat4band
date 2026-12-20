@@ -17,6 +17,10 @@ const MAX_FOLD = 4;
  * present at beat level always wins; folding only matters for sparse playing.
  */
 const FOLD_PENALTY = 0.5;
+/** Guided and generic readings within this many octaves of a power of two agree. */
+const OCTAVE_MATCH_TOLERANCE = 0.1;
+/** Salience advantage a non-octave guided reading needs to beat the generic one. */
+const GUIDED_SALIENCE_MARGIN = 0.15;
 /** Slowest periodicity ever searched, BPM. */
 const MIN_SEARCH_BPM = 15;
 /** Fraction of the window that may be used as autocorrelation lag. */
@@ -37,6 +41,8 @@ export interface PeriodicityResult {
   salience: number;
   /** Beat period in envelope samples (fractional). */
   lag: number;
+  /** Beats spanned by the detected periodicity (1 = beat level, >1 = sparse playing). */
+  fold: number;
 }
 
 /**
@@ -49,10 +55,26 @@ export function estimateTempo(
   envelopeRate: number,
   options: TempoOptions,
 ): PeriodicityResult | null {
-  const n = envelope.length;
   const z = detrend(envelope, envelopeRate);
   if (!z) return null;
+  const acLimit = Math.floor(z.length * MAX_LAG_FRACTION);
+  const ac = autocorrelation(z, acLimit);
+  const generic = periodicity(ac, envelopeRate, { ...options, targetBpm: null });
+  if (!options.targetBpm) return generic;
+  const guided = periodicity(ac, envelopeRate, options);
+  if (!guided || !generic) return guided ?? generic;
+  // The target resolves octave ambiguity (same tempo, double or half).
+  const octaves = Math.log2(guided.bpm / generic.bpm);
+  if (Math.abs(octaves - Math.round(octaves)) <= OCTAVE_MATCH_TOLERANCE) return guided;
+  // Otherwise the band is likely not playing the target tempo: keep the
+  // generic reading unless the guided periodicity is clearly stronger
+  // (sparse playing, where the beat itself is absent from the signal).
+  return guided.salience >= generic.salience + GUIDED_SALIENCE_MARGIN ? guided : generic;
+}
 
+/** Tempo choice on a precomputed autocorrelation, with or without target prior. */
+function periodicity(ac: Float64Array, envelopeRate: number, options: TempoOptions): PeriodicityResult | null {
+  const acLimit = ac.length - 1;
   const target = options.targetBpm ?? null;
   const center = target ?? DEFAULT_PRIOR_CENTER_BPM;
   const sigma = target ? TARGET_PRIOR_SIGMA_OCTAVES : DEFAULT_PRIOR_SIGMA_OCTAVES;
@@ -61,11 +83,9 @@ export function estimateTempo(
   // the beat period. Without a target there is no reference to fold towards.
   const slowestBpm = target ? Math.max(MIN_SEARCH_BPM, Math.min(options.minBpm, target) / MAX_FOLD) : options.minBpm;
 
-  const acLimit = Math.floor(n * MAX_LAG_FRACTION);
   const lagMin = Math.max(2, Math.floor((60 * envelopeRate) / options.maxBpm));
   const lagMax = Math.min(acLimit - 2, Math.ceil((60 * envelopeRate) / slowestBpm));
   if (lagMax <= lagMin + 2) return null;
-  const ac = autocorrelation(z, acLimit);
 
   const weighted = new Float64Array(lagMax + 2);
   const foldOf = new Uint8Array(lagMax + 2);
@@ -94,7 +114,7 @@ export function estimateTempo(
   const lag = refinePeriod(ac, best, acLimit) / fold;
   const bpm = clamp((60 * envelopeRate) / lag, options.minBpm, options.maxBpm);
   const salience = clamp(Math.max(ac[best - 1], ac[best], ac[best + 1]), 0, 1);
-  return { bpm, salience, lag };
+  return { bpm, salience, lag, fold };
 }
 
 /**

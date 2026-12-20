@@ -139,6 +139,11 @@ export function SongEditor({ id }: { id: string }) {
           ←
         </a>
         <h1>{isNew ? 'Nuovo brano' : form.title || 'Brano'}</h1>
+        {!isNew && (
+          <a class="btn btn-primary" href={`#/live/song/${id}`}>
+            ▶ Suona
+          </a>
+        )}
       </header>
 
       <form

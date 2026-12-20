@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BpmEngine, type TempoEstimate } from '../src/engine';
-import { guitar, HUMAN_NONE, HUMAN_TYPICAL, whiteNoise, type GuitarStyle } from './support/signals';
+import { drumPattern, guitar, HUMAN_NONE, HUMAN_TYPICAL, whiteNoise, type GuitarStyle } from './support/signals';
 
 const SR = 48_000;
 
@@ -51,6 +51,16 @@ describe('pulsazione rada (accordi su 1 e 3)', () => {
     // 'sparse' strikes every 2 beats of its grid: at 80 BPM that is every 1.5 s = 3 beats at 120.
     const late = settled(run(guitar(80, 16, SR, 'sparse', HUMAN_NONE), 119));
     expect(Math.abs(late.at(-1)!.bpm! - 120)).toBeLessThanOrEqual(2);
+  });
+
+  it.each([
+    [140, 96],
+    [140, 120],
+    [100, 140],
+    [126, 96],
+  ])('batteria a %d BPM con target %d (brano diverso): stima del tempo reale', (bpm, target) => {
+    const late = settled(run(drumPattern(bpm, 14, SR), target));
+    expect(Math.abs(late.at(-1)!.bpm! - bpm)).toBeLessThanOrEqual(1.5);
   });
 
   it('il target non inventa il tempo: band a 67 BPM con target 90 non viene letta 90', () => {

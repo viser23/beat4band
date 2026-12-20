@@ -4,11 +4,11 @@ Ogni nodo è una change OpenSpec in `openspec/changes/<nome>/` (proposta, design
 
 ```mermaid
 flowchart LR
-  P[add-bpm-prototype ✅]:::done --> A[improve-acoustic-detection]
-  P --> F[add-app-foundation]
-  F --> R[add-repertoire]
-  R --> S[add-setlists]
-  S --> L[add-live-performance]
+  P[add-bpm-prototype ✅]:::done --> A[improve-acoustic-detection ✅]:::done
+  P --> F[add-app-foundation ✅]:::done
+  F --> R[add-repertoire ✅]:::done
+  R --> S[add-setlists ✅]:::done
+  S --> L[add-live-performance ✅]:::done
   A --> L
   L --> H[add-history-statistics]
   H --> D[add-data-portability]
@@ -23,11 +23,11 @@ flowchart LR
 | # | Change | Dipende da | Capability | Stato |
 |---|---|---|---|---|
 | 0 | `add-bpm-prototype` | — | audio-capture, tempo-detection, tempo-feedback, pwa-delivery | ✅ archiviata |
-| 1 | `improve-acoustic-detection` | 0 | tempo-detection (mod.) | implementata |
-| 2 | `add-app-foundation` | 0 | app-shell, local-data | da fare |
-| 3 | `add-repertoire` | 2 | repertoire | da fare |
-| 4 | `add-setlists` | 3 | setlists | da fare |
-| 5 | `add-live-performance` | 1, 4 | live-performance | da fare |
+| 1 | `improve-acoustic-detection` | 0 | tempo-detection (mod.) | ✅ archiviata |
+| 2 | `add-app-foundation` | 0 | app-shell, local-data | ✅ archiviata |
+| 3 | `add-repertoire` | 2 | repertoire | ✅ archiviata |
+| 4 | `add-setlists` | 3 | setlists | ✅ archiviata |
+| 5 | `add-live-performance` | 1, 4 | live-performance | ✅ archiviata |
 | 6 | `add-history-statistics` | 5 | performance-history, statistics | da fare |
 | 7 | `add-data-portability` | 6 | data-portability | da fare |
 | 8 | `add-android-app` | 5 | android-packaging | da fare |

@@ -39,6 +39,9 @@ export interface AppData {
   performances: Repository<Performance>;
   getSettings(): Promise<AppSettings>;
   saveSettings(settings: AppSettings): Promise<void>;
+  /** Device-local key/value (not synchronised). */
+  getLocal<T>(key: string): Promise<T | undefined>;
+  setLocal<T>(key: string, value: T | undefined): Promise<void>;
 }
 
 async function getMeta<T>(db: Database, id: string): Promise<T | undefined> {
@@ -92,6 +95,11 @@ export async function initAppData(
     },
     async saveSettings(settings) {
       await setMeta(db, 'settings', settings);
+    },
+    getLocal: (key) => getMeta(db, `local:${key}`),
+    async setLocal(key, value) {
+      if (value === undefined) await db.hardDelete('meta', `local:${key}`);
+      else await setMeta(db, `local:${key}`, value);
     },
   };
 }

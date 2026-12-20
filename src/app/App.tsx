@@ -13,7 +13,7 @@ import { SongsView } from './views/SongsView';
 function renderRoute(segments: string[]): JSX.Element {
   switch (segments[0]) {
     case 'live':
-      return <LiveView />;
+      return <LiveView segments={segments} />;
     case 'songs':
       return segments[1] ? <SongEditor key={segments[1]} id={segments[1]} /> : <SongsView />;
     case 'setlists':
@@ -24,7 +24,7 @@ function renderRoute(segments: string[]): JSX.Element {
     case 'settings':
       return <SettingsView />;
     default:
-      return <LiveView />;
+      return <LiveView segments={['live']} />;
   }
 }
 

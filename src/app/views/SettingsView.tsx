@@ -22,6 +22,20 @@ export function SettingsView() {
             ))}
           </select>
         </label>
+        <label class="field" style={{ marginTop: '0.75rem' }}>
+          <span>Pausa che chiude un brano</span>
+          <select value={String(s.songGapSeconds)} onChange={(e) => void updateSettings({ songGapSeconds: Number(e.currentTarget.value) })}>
+            {[3, 4, 6, 8, 10, 15, 20].map((g) => (
+              <option key={g} value={g}>
+                {g} secondi
+              </option>
+            ))}
+          </select>
+        </label>
+        <label class="check">
+          <input type="checkbox" checked={s.autoAdvance} onChange={(e) => void updateSettings({ autoAdvance: e.currentTarget.checked })} />
+          <span>Passa automaticamente al brano successivo della scaletta</span>
+        </label>
       </section>
 
       <section class="card">
