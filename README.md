@@ -46,6 +46,15 @@ openspec/     specifiche e change (OpenSpec)
 
 Il motore non dipende dal DOM: `new BpmEngine({ sampleRate })`, poi `engine.process(float32Samples)` restituisce le stime.
 
+## Versione online
+
+A ogni push su `main` il workflow `pages.yml` esegue i test, compila l'app e la pubblica su GitHub Pages:
+
+**https://viser23.github.io/beat4band/**
+
+Aprila con Chrome sul telefono, consenti il microfono e installala (menu ⋮ → **Installa app**).
+Configurazione una tantum: *Settings → Pages → Source: GitHub Actions* (GitHub Pages gratuito richiede il repository pubblico).
+
 ## Provare l'app dal telefono
 
 Il microfono funziona solo in un **contesto sicuro**: HTTPS oppure `localhost`. Aprire `http://192.168.x.x:5173` dal telefono **non** basta.
@@ -67,9 +76,9 @@ cloudflared tunnel --url http://localhost:4173
 
 Apri sul telefono l'URL `https://….trycloudflare.com` stampato dal comando. L'URL cambia a ogni avvio ed è raggiungibile da chiunque lo conosca: spegni il tunnel quando hai finito.
 
-### C. Staging privato con HTTPS
+### C. Versione online
 
-Collega il repository a un hosting statico (Netlify, Cloudflare Pages, Vercel) con comando di build `npm run build` e cartella `dist`. GitHub Pages su un repository privato richiede un piano GitHub a pagamento.
+Usa direttamente l'indirizzo GitHub Pages indicato sopra. In alternativa (ad esempio con un repository privato), collega il repository a Cloudflare Pages o Netlify con comando di build `npm run build` e cartella `dist`.
 
 ### Installare la PWA
 
