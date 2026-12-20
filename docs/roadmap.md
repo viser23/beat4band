@@ -10,7 +10,7 @@ flowchart LR
   R --> S[add-setlists ✅]:::done
   S --> L[add-live-performance ✅]:::done
   A --> L
-  L --> H[add-history-statistics]
+  L --> H[add-history-statistics ✅]:::done
   H --> D[add-data-portability]
   D --> Y[add-band-sync]
   L --> K[add-android-app]
@@ -28,7 +28,7 @@ flowchart LR
 | 3 | `add-repertoire` | 2 | repertoire | ✅ archiviata |
 | 4 | `add-setlists` | 3 | setlists | ✅ archiviata |
 | 5 | `add-live-performance` | 1, 4 | live-performance | ✅ archiviata |
-| 6 | `add-history-statistics` | 5 | performance-history, statistics | da fare |
+| 6 | `add-history-statistics` | 5 | performance-history, statistics | ✅ archiviata |
 | 7 | `add-data-portability` | 6 | data-portability | da fare |
 | 8 | `add-android-app` | 5 | android-packaging | da fare |
 | 9 | `add-band-sync` | 7 | band-sync | ⏸ serve la scelta del backend (utente) |

@@ -3,12 +3,13 @@ import { Banners, MiniBar, NavBar, ToastView } from './components/Shell';
 import { route } from './router';
 import { audio } from './services/audio';
 import { LiveView } from './views/LiveView';
-import { Placeholder } from './views/Placeholder';
+import { HistoryView, PerformanceView, SessionView } from './views/HistoryView';
 import { SetlistEditor } from './views/SetlistEditor';
 import { SetlistsView } from './views/SetlistsView';
 import { SettingsView } from './views/SettingsView';
 import { SongEditor } from './views/SongEditor';
 import { SongsView } from './views/SongsView';
+import { SongStatsView, StatsView } from './views/StatsView';
 
 function renderRoute(segments: string[]): JSX.Element {
   switch (segments[0]) {
@@ -19,8 +20,10 @@ function renderRoute(segments: string[]): JSX.Element {
     case 'setlists':
       return segments[1] ? <SetlistEditor key={segments[1]} id={segments[1]} /> : <SetlistsView />;
     case 'history':
+      if (segments[2]) return <PerformanceView key={segments[2]} sessionId={segments[1]} id={segments[2]} />;
+      return segments[1] ? <SessionView key={segments[1]} id={segments[1]} /> : <HistoryView />;
     case 'stats':
-      return <Placeholder title="Storico" />;
+      return segments[1] === 'songs' && segments[2] ? <SongStatsView key={segments[2]} id={segments[2]} /> : <StatsView />;
     case 'settings':
       return <SettingsView />;
     default:

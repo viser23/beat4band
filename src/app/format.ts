@@ -25,3 +25,6 @@ export function fmtDuration(seconds: number): string {
   const sec = s % 60;
   return h ? `${h}h ${String(m).padStart(2, '0')}m` : `${m}:${String(sec).padStart(2, '0')}`;
 }
+
+/** "1 esecuzione", "3 esecuzioni". */
+export const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;

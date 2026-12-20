@@ -1,5 +1,5 @@
 import type { Performance } from '../../domain/types';
-import { fmt1, fmtDuration, fmtPct, fmtSigned, fmtTime } from '../format';
+import { fmt1, fmtDateTime, fmtDuration, fmtPct, fmtSigned, fmtTime } from '../format';
 import { useQuery } from '../hooks';
 
 /** Colour for a share of time within tolerance. */
@@ -8,7 +8,7 @@ export function toleranceColor(ratio: number | null): string {
   return ratio >= 0.8 ? 'green' : ratio >= 0.5 ? 'yellow' : 'red';
 }
 
-export function PerformanceRow({ p }: { p: Performance }) {
+export function PerformanceRow({ p, showDate = false }: { p: Performance; showDate?: boolean }) {
   const st = p.stats;
   const scarce = st !== null && st.validRatio < 0.5;
   return (
@@ -16,7 +16,7 @@ export function PerformanceRow({ p }: { p: Performance }) {
       <div class="item-main">
         <div class="item-title">{p.songTitle}</div>
         <div class="item-sub num">
-          {fmtTime(p.startedAt)} · {fmtDuration((p.endedAt - p.startedAt) / 1000)}
+          {showDate ? fmtDateTime(p.startedAt) : fmtTime(p.startedAt)} · {fmtDuration((p.endedAt - p.startedAt) / 1000)}
           {st?.meanBpm != null && ` · media ${fmt1(st.meanBpm)} · scarto ${fmtSigned(st.meanDeviation!)}`}
         </div>
       </div>

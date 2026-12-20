@@ -6,7 +6,7 @@ import { BpmStepper } from '../components/BpmStepper';
 import { Diagnostics } from '../components/Diagnostics';
 import { Readout } from '../components/Readout';
 import { SessionSummary } from '../components/SessionSummary';
-import { fmt1, fmtBpm, fmtDuration, fmtTime } from '../format';
+import { fmt1, fmtBpm, fmtDuration, fmtTime, plural } from '../format';
 import { useQuery } from '../hooks';
 import { navigate } from '../router';
 import { audio, resetAverage, startFileListening, startMicrophoneListening, stopAudio, supportError } from '../services/audio';
@@ -175,7 +175,7 @@ function SessionBar() {
   return (
     <section class="row card" style={{ padding: '0.4rem 0.75rem' }}>
       <div class="spacer small">
-        <strong>{SESSION_KIND_LABEL[s.kind]}</strong> dalle {fmtTime(s.startedAt)} · {sessionPerformanceCount.value} esecuzioni
+        <strong>{SESSION_KIND_LABEL[s.kind]}</strong> dalle {fmtTime(s.startedAt)} · {plural(sessionPerformanceCount.value, 'esecuzione', 'esecuzioni')}
       </div>
       <button type="button" onClick={() => void endSession()}>
         Termina sessione

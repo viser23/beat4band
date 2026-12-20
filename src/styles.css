@@ -259,6 +259,17 @@ input[type='checkbox'] {
   background: transparent;
 }
 
+.segmented a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--touch);
+  border-radius: 0.6rem;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.segmented a[aria-current='page'],
 .segmented button[aria-pressed='true'] {
   background: var(--card-2);
   font-weight: 700;

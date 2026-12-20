@@ -107,7 +107,8 @@ export async function endSession(): Promise<void> {
   const session = activeSession.value;
   if (!session) return;
   const d = data();
-  await d.sessions.save({ ...session, endedAt: Date.now() });
+  const fresh = (await d.sessions.get(session.id)) ?? session;
+  if (fresh.deletedAt === null) await d.sessions.save({ ...fresh, endedAt: Date.now() });
   await d.setLocal(ACTIVE_SESSION_KEY, undefined);
   activeSession.value = null;
   summarySessionId.value = session.id;
