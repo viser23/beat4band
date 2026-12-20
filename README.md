@@ -110,11 +110,13 @@ base64 -w0 beat4band-release.keystore   # valore per ANDROID_KEYSTORE_BASE64
 
 e aggiungi nei segreti del repository (*Settings → Secrets and variables → Actions*) `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`. Conserva il file `.keystore` e le password fuori dal repository: senza di essi non si possono pubblicare aggiornamenti installabili sopra la versione precedente.
 
-Build locale (serve JDK 21 e Android SDK, ad esempio da Android Studio): `npm run build && npx cap sync android`, poi apri `android/` in Android Studio oppure `cd android && ./gradlew assembleDebug -PappVersion=0.1.0`.
+Build locale (serve JDK 21 e Android SDK, ad esempio da Android Studio): `npm run build && npx cap sync android`, poi apri `android/` in Android Studio oppure `cd android && ./gradlew assembleDebug -PappVersion=0.2.0`.
 
 ## Rilasci
 
-Con un tag `v*` (es. `git tag v0.3.0 && git push origin v0.3.0`) il workflow `release.yml` esegue test e build e crea una GitHub Release con:
+La procedura completa, con la checklist, è in [docs/RELEASING.md](docs/RELEASING.md).
+
+Con un tag `v*` (es. `git tag v0.3.0 && git push origin v0.3.0`, dopo aver portato `package.json` alla stessa versione) il workflow `release.yml` esegue test e build e crea una GitHub Release con:
 
 - `beat4band-pwa-<tag>.zip`: il contenuto di `dist/`, da pubblicare su qualunque hosting statico HTTPS;
 - `beat4band-<tag>.apk` (firmato per il rilascio) oppure `beat4band-<tag>-debug.apk`.
